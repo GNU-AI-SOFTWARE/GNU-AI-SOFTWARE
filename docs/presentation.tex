@@ -1,0 +1,343 @@
+% SPDX-License-Identifier: GPL-3.0-or-later
+% SPDX-FileCopyrightText: 2026 Claire Ivanenka <claire@gnu-ai.org>
+%
+% Présentation du projet GNU AI — compilation : pdflatex presentation.tex
+\documentclass[aspectratio=169]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\shorthandoff{;:!?}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\usetheme{Madrid}
+\definecolor{gnublue}{RGB}{30,60,140}
+\definecolor{gnuamber}{RGB}{190,130,20}
+\definecolor{gnugreen}{RGB}{30,130,60}
+\setbeamercolor{structure}{fg=gnublue}
+\setbeamercolor{frametitle}{fg=gnublue}
+
+\lstdefinelanguage{JSON}{
+  basicstyle=\ttfamily\footnotesize,
+  morestring=[b]",
+  stringstyle=\color{gnublue},
+  showstringspaces=false
+}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  frame=single,
+  rulecolor=\color{gnublue!40},
+  columns=fullflexible,
+  keepspaces=true,
+  escapeinside={(*@}{@*)}
+}
+
+\title[Présentation de GNU AI]{GNU AI — une pile de \emph{translators} Hurd pour faire tourner un LLM}
+\subtitle{Orchestration de neurones montés en nœuds de fichiers, persistance PostgreSQL, boucle d'apprentissage}
+\author[GNU-AI-SOFTWARE]{Projet GNU-AI-SOFTWARE}
+\institute{Version 0.1.2 — 2026-11-30}
+\date{}
+
+\begin{document}
+
+% ---------------------------------------------------------------- titre
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Sommaire}
+  \tableofcontents
+\end{frame}
+
+\section{Vue d'ensemble}
+
+% ---------------------------------------------------------------- archi
+\begin{frame}{Architecture : cinq translators, un système de fichiers}
+  \centering
+  \begin{tikzpicture}[
+    node distance=7mm and 10mm,
+    box/.style={draw=gnublue, thick, rounded corners, fill=gnublue!7,
+                minimum width=4.6cm, minimum height=1.05cm, align=center},
+    arr/.style={-{Stealth[length=2.2mm]}, very thick, gnublue}
+  ]
+    \node[box] (inf)  {\textbf{inference-translator}\\/inference : client CLI\\{\footnotesize /reply, /entrainement, /good /bad, /stats}};
+    \node[box, right=of inf] (orc) {\textbf{orchestrator-translator}\\/orchestrate\\{\footnotesize runs, agent, history, metrics, replay}};
+    \node[box, right=of orc] (llm) {\textbf{neuron-translator} $\times$32\\/llm1..32\ {\footnotesize forward pass, mod{\`e}les .nn}};
+    \node[box, below=of orc] (db) {\textbf{data-base-translator}\\/db\ {\footnotesize PostgreSQL : runs, training\_data, models, feedback}};
+    \node[box, left=of db, xshift=-2.2cm] (web) {\textbf{httpfs-translator}\\/web/\emph{url} + \texttt{gnuai-api}\\{\footnotesize GET HTTP, API HTTP/JSON}};
+    \draw[arr] (inf) -- (orc);
+    \draw[arr] (orc) -- (llm);
+    \draw[arr] (orc) -- (db);
+    \draw[arr] (llm.south) |- (db.east) node[pos=0.3, above, black] {\footnotesize r\'{e}sultats persist\'{e}s};
+    \draw[arr] (web.east) -- (db.west);
+  \end{tikzpicture}
+  \vspace{2mm}
+  \begin{block}{Idée centrale}
+    Sur GNU/Hurd, chaque brique est un \textbf{translator monté} (\texttt{settrans}) :
+    on lui parle par \texttt{write} / \texttt{read} POSIX, une ligne JSON par commande.
+  \end{block}
+\end{frame}
+
+% ---------------------------------------------------------------- principe
+\begin{frame}{Le protocole : une ligne JSON écrite, une ligne lue}
+  \begin{columns}
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item Contrat gelé : \textbf{une commande = une ligne JSON} complète, terminée par \texttt{\textbackslash n}.
+        \item Réponse = une ligne JSON servie par \texttt{read} (un curseur par lecteur).
+        \item Erreurs de contrat = réponses \texttt{{"invalid": "..."}}, jamais un crash.
+        \item Tout est rejouable : descripteurs persistés dans \texttt{/db} + \texttt{replay}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{lstlisting}[language=JSON]
+{"command": "status"}
+{"command": "agent",
+ "goal": "archiver la page",
+ "max_turns": 8}
+{"table": "training_data",
+ "row": {"source_url": "...",
+         "content": "...",
+         "checksum": "<sha256>"}}
+      \end{lstlisting}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Les briques}
+
+% ---------------------------------------------------------------- neuron
+\begin{frame}{neuron-translator : le neurone monté en \texttt{/llm}$<N>$}
+  \begin{columns}
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        node distance=4mm,
+        lay/.style={draw=gnublue, rounded corners, fill=gnublue!10, minimum width=2.6cm, minimum height=0.8cm, align=center},
+        neu/.style={circle, draw=gnublue, fill=white, inner sep=1.5pt},
+        arr/.style={-{Stealth[length=1.8mm]}, thick, gnublue}
+      ]
+        \node[lay] (in) {entrée \texttt{input v1,...,vN}};
+        \node[lay, below=of in] (h) {cachée (sigmoïde)};
+        \node[lay, below=of h] (out) {sortie \texttt{Output:}};
+        \foreach \x in {0,1,2} \node[neu] at ($(in.east)+(0.5+0.35*\x,0)$) {};
+        \foreach \x in {0,1,2,3} \node[neu] at ($(h.east)+(0.45+0.3*\x,0)$) {};
+        \foreach \x in {0,1} \node[neu] at ($(out.east)+(0.6+0.4*\x,0)$) {};
+        \draw[arr] (in) -- (h); \draw[arr] (h) -- (out);
+        \node[below=2mm of out, black] {\footnotesize .nn v2 dense · v3 sparsique $10^{12}$ · v4 dynamique};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{lstlisting}[language=bash]
+$ echo 'topology 4,8,4'      > /llm1
+$ echo 'input 0.5,0.3,0.1,0.2' > /llm1
+$ echo 'load model.nn'       > /llm1
+$ cat /llm1
+Network: 3 layers, 4, 8, 4
+Output:
+  [0]: 0.931223
+  ...
+      \end{lstlisting}
+      \textbf{Forward dense : 75,9~µs} ; sparsique $10^{12}$ : 200~ms.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- orchestrator
+\begin{frame}{orchestrator-translator : \texttt{/orchestrate}, le chef d'orchestre}
+  \centering
+  \begin{tikzpicture}[
+    node distance=6mm,
+    box/.style={draw=gnublue, thick, rounded corners, fill=gnublue!7, minimum width=3.4cm, minimum height=0.95cm, align=center},
+    arr/.style={-{Stealth[length=2mm]}, very thick, gnublue}
+  ]
+    \node[box] (desc) {descripteur de tâche\\{\footnotesize instances, topologies, input, aggregate}};
+    \node[box, right=of desc] (sched) {scheduler\\{\footnotesize monte /llm$<$N$>}};
+    \node[box, right=of sched] (inst) {/llm1..N\\{\footnotesize forward distribué}};
+    \node[box, right=of inst] (agg) {agrégateur\\{\footnotesize majorité / moyenne + confiance}};
+    \node[box, below=of sched, yshift=-4mm] (db) {/db : runs, run\_instances};
+    \node[box, below=of agg, yshift=-4mm] (res) {résultat trio JSON\\{\footnotesize run\_id, state, output, confidence}};
+    \draw[arr] (desc) -- (sched); \draw[arr] (sched) -- (inst);
+    \draw[arr] (inst) -- (agg); \draw[arr] (agg) -- (res);
+    \draw[arr] (sched) -- (db); \draw[arr] (agg.east) ++(0.4,0) |- (db.east);
+  \end{tikzpicture}
+  \vspace{1mm}
+  \begin{lstlisting}[language=JSON]
+$ echo '{"instances": 3, "topologies": ["2,4,1"], "input": [0.5,0.3], "aggregate": "majority"}' | tee /orchestrate
+$ cat /orchestrate
+{"run_id": 1, "state": "done", "aggregate_strategy": "majority", "output": "[1,1]", "confidence": 0.667}
+  \end{lstlisting}
+\end{frame}
+
+% ---------------------------------------------------------------- db + http
+\begin{frame}{data-base-translator (\texttt{/db}) et httpfs-translator (\texttt{/web}, \texttt{gnuai-api})}
+  \begin{columns}
+    \begin{column}{0.5\textwidth}
+      \textbf{/db} : persistance PostgreSQL, tables gelées
+      (\texttt{runs}, \texttt{run\_instances}, \texttt{training\_data},
+      \texttt{feedback}, \texttt{models}, \texttt{aggregator\_state}).
+      \begin{lstlisting}[language=JSON]
+$ echo '{"table": "training_data",
+        "row": {"source_url": "http://ex.org/",
+                "content": "...",
+                "checksum": "9f2c..."}}' | tee /db
+$ cat /db
+{"ok": true, "id": 42}
+      \end{lstlisting}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{/web/\emph{url}} : GET HTTP via httpfs (Range, \texttt{.../status}).\\
+      \textbf{\texttt{gnuai-api}} : API HTTP/JSON au-dessus de \texttt{/orchestrate} et \texttt{/db}.
+      \begin{lstlisting}[language=bash]
+$ cat /web/example.org/page/status   # 200
+$ curl -X POST -d '{"command": "run", ...}' \
+       http://127.0.0.1:8080/run
+{"run_id": 7, "state": "done", ...}
+$ curl http://127.0.0.1:8080/metrics   # Prometheus
+      \end{lstlisting}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{La boucle d'apprentissage}
+
+% ---------------------------------------------------------------- boucle
+\begin{frame}{Boucle complète : run $\rightarrow$ score $\rightarrow$ apprentissage $\rightarrow$ modèle versionné}
+  \centering
+  \begin{tikzpicture}[
+    node distance=5mm,
+    box/.style={draw=gnugreen, thick, rounded corners, fill=gnugreen!8, minimum width=3.1cm, minimum height=0.9cm, align=center, font=\small},
+    arr/.style={-{Stealth[length=2mm]}, very thick, gnugreen}
+  ]
+    \node[box] (run) {run\\{\footnotesize /orchestrate}};
+    \node[box, right=of run] (score) {score cosinus\\{\footnotesize A4, persisté}};
+    \node[box, right=of score] (auto) {autolearn\\{\footnotesize runs confiants}};
+    \node[box, below=of score] (train) {entraînement externe\\{\footnotesize /entrainement --train}};
+    \node[box, left=of train] (model) {modèle .nn versionné\\{\footnotesize table models}};
+    \draw[arr] (run) -- (score); \draw[arr] (score) -- (auto);
+    \draw[arr] (auto) |- (train);
+    \draw[arr] (train) -- (model);
+    \draw[arr] (model.west) ++(-0.6,0) |- (run.south) node[pos=0.75, left, black] {\footnotesize redéployé sur /llm1..32};
+  \end{tikzpicture}
+  \vspace{2mm}
+  \begin{itemize}
+    \item \texttt{/good} / \texttt{/bad} notent la dernière réponse $\rightarrow$ \texttt{feedback} $\rightarrow$ \texttt{--from-feedback}.
+    \item Jamais de modification des poids pendant l'inférence : l'entraînement reste externe.
+  \end{itemize}
+\end{frame}
+
+\section{Le world agent (phase LLM)}
+
+% ---------------------------------------------------------------- agent
+\begin{frame}{World agent : une boucle percevoir $\rightarrow$ planifier $\rightarrow$ agir $\rightarrow$ observer}
+  \centering
+  \begin{tikzpicture}[
+    node distance=8mm,
+    box/.style={draw=gnuamber, thick, rounded corners, fill=gnuamber!10, minimum width=3.0cm, minimum height=0.95cm, align=center},
+    arr/.style={-{Stealth[length=2.2mm]}, very thick, gnuamber}
+  ]
+    \node[box] (per) {1. Percevoir\\{\footnotesize status, metrics, /db}};
+    \node[box, right=of per] (plan) {2. Planifier\\{\footnotesize objectif décomposé}};
+    \node[box, below=of plan] (act) {3. Agir\\{\footnotesize UN outil JSON / tour}};
+    \node[box, left=of act] (obs) {4. Observer\\{\footnotesize résultat $\rightarrow$ trace}};
+    \draw[arr] (per) -- (plan); \draw[arr] (plan) -- (act);
+    \draw[arr] (act) -- (obs); \draw[arr] (obs) -- (per);
+    \node[below=1mm of obs, black, font=\small] {boucle bornée : \texttt{max\_turns} (défaut 16, max 64)};
+  \end{tikzpicture}
+  \vspace{1mm}
+  \textbf{Scriptable directement depuis les commandes des translators} — un simple \texttt{.sh} suffit :
+  \begin{lstlisting}[language=bash]
+scripts/gnuai.sh /orchestrate '{"command": "agent", "goal": "...", "max_turns": 8}'
+scripts/llm-say.sh /llm1 "quelle heure est-il ?"   # write sur le nœud, read de l'état
+  \end{lstlisting}
+\end{frame}
+
+% ---------------------------------------------------------------- contrat agent
+\begin{frame}{World agent : contrat JSON et outils}
+  \begin{columns}
+    \begin{column}{0.5\textwidth}
+      \begin{lstlisting}[language=JSON]
+{"command": "agent",
+ "goal": "archiver la page d'exemple",
+ "tools": ["web_get", "db_insert"],
+ "max_turns": 8, "instance": 1}
+      \end{lstlisting}
+      Réponse :
+      \begin{lstlisting}[language=JSON]
+{"run_id": 7, "state": "done",
+ "agent": {"turns": 3,
+   "trace": [{"turn": 1,
+     "action": {"tool": "web_get", ...},
+     "result": {...}}, ...],
+   "answer": "page archivée"}}
+      \end{lstlisting}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Outils} (un par tour, schéma JSON strict) :
+      \begin{itemize}\small
+        \item \texttt{node\_read} / \texttt{node\_write} — autres nœuds translator
+        \item \texttt{db\_select} / \texttt{db\_insert} — via \texttt{/db}
+        \item \texttt{web\_get} — GET, boucle locale/VM uniquement
+        \item \texttt{run}, \texttt{replay}, \texttt{history}, \texttt{status}, \texttt{metrics}
+      \end{itemize}
+      \textbf{Sécurité} : pas de shell, pas de fichier arbitraire, pas de secret,
+      pas de poids modifiés en inférence. Le LLM n'est adressé que par
+      \texttt{write}/\texttt{read} sur \texttt{/llm$<$N$>$}.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Qualité : tests, CI, benchmarks}
+
+% ---------------------------------------------------------------- chiffres
+\begin{frame}{Tests, CI multi-plateforme et chiffres (release 0.1.2, VM Debian GNU/Hurd)}
+  \begin{columns}
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item \texttt{make check} : \textbf{26/26} tests hôte Linux, \textbf{23/23} VM Hurd, ASan/UBSan propres.
+        \item CI GitHub Actions : build des 5 translators sur Linux + job QEMU Hurd (tests + loadtest).
+        \item Fuzz (E6) : 0 crash, rejets \texttt{EINVAL} propres ; file d'attente FIFO persistée (jamais de rejet \texttt{busy}).
+        \item Reprise sur crash : \texttt{replay} rejoue les runs persistés.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{block}{Benchmarks VM Hurd (32 /llm)}
+        \begin{itemize}\small
+          \item forward dense : \textbf{75,9~µs}
+          \item forward sparsique $10^{12}$ : \textbf{200~ms}
+          \item run 32 instances : \textbf{$\sim$1~s} (32/32 OK)
+          \item charge : \textbf{117 runs/min}, latence 0,51~s
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Feuille de route et licence}
+
+% ---------------------------------------------------------------- roadmap
+\begin{frame}{Feuille de route : phases livrées et en cours}
+  \begin{itemize}
+    \item \textbf{Livrées (0.1.2)} : A1b netfs · A3 replay/history · B3 ingestion idempotente · A4 scores + \texttt{auto} + \texttt{watch} · B4 feedback + modèles versionnés · neurone sparsique $10^{12}$ · autolearn 32 \texttt{/llm}.
+    \item \textbf{Post-0.1.2 (E1--E6, livrées)} : E1 CI multi-plateforme · E2 vrai entraînement (\texttt{/entrainement --train}) · E3 sharding (\texttt{slice A:B}) · E4 API HTTP/JSON (\texttt{gnuai-api}) · E5 métriques Prometheus · E6 fuzz + file FIFO persistante.
+    \item \textbf{En cours — phase LLM « world agent »} : mini-transformeur génératif sur \texttt{/llm} (PR \#3), trainer externe \texttt{train\_nn.py} (PR \#2), boucle agent dans l'orchestrateur (prompt : \texttt{orchestrator-translator/docs/PROMPT-world-agent.md}).
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------- licence
+\begin{frame}{Licence et dépôts}
+  \begin{itemize}
+    \item Licence : \textbf{GPL-3.0-or-later} (en-têtes SPDX sur chaque fichier).
+    \item Code 100\,\% original — inspiration conceptuelle uniquement, aucune copie de code externe.
+    \item Dépôts : \texttt{GNU-AI-SOFTWARE/}\{\texttt{neuron},\texttt{data-base},\texttt{orchestrator},\texttt{inference},\texttt{httpfs}\}-\texttt{translator}, \texttt{mistral-vm-debian-hurd}, \texttt{GNU-AI-SOFTWARE} (docs + benchmarks).
+    \item Doc de synthèse : \texttt{docs/SYNTHESE.md}, \texttt{docs/prochaines-phases.md}, \texttt{docs/BENCHMARKS.md}.
+  \end{itemize}
+  \vspace{4mm}
+  \centering
+  \Large \textcolor{gnublue}{\textbf{Merci !}}
+\end{frame}
+
+\end{document}
