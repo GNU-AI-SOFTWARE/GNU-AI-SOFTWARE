@@ -1,0 +1,178 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Ivanenka <claire@gnu-ai.org>
+-->
+
+# Feuille de route — LLM GNU/Hurd moderne sur puces Vsora (data center)
+
+> **Statut** : proposition (2026-12), à valider. Supersède/complète
+> `prochaines-phases.md` pour la cible « puce française + data center ».
+> Chaque phase a un critère d'acceptation mesurable, comme le reste du projet.
+
+## Vision
+
+Faire de la pile de translators GNU/Hurd un **LLM moderne, novateur et
+souverain**, tournant sur un **portage de GNU/Hurd sur les puces
+d'inférence françaises Vsora** (architecture AD1028, famille Jotunn),
+déployé en **data center**, avec deux boucles fermées :
+
+- **auto-entraînement** : le système collecte, cure et intègre ses
+  propres données, réentraîne le modèle et ne promeut une version que si
+  elle gagne sur les évaluations ;
+- **auto-upgrade** : le système déploie lui-même les nouvelles versions
+  de ses translators (canary → flotte) et se rollback tout seul en cas
+  d'incident.
+
+```
+prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (PostgreSQL cluster)
+            ↑__________________________↓
+   auto-train : /web + feedback → training_data → trainer → models (versionné)
+                → évaluation auto → promotion/rollback
+   auto-upgrade : nouvelles versions des translators → canary → /db → flotte
+                → tests auto (make check + fuzz + sécurité) → rollback si incident
+```
+
+## Cible matérielle — Vsora (à valider par benchmark)
+
+- Startup française (Meudon-la-Forêt, fondée en 2015), architecture
+  **AD1028** « software-defined hardware », puce **Jotunn8** : gravure
+  5 nm (TSMC), ~288 Gio de HBM3e (8 Tio/s), > 3 200 TFLOPS revendiqués,
+  consommation réduite revendiquée, cible explicite : **inférence de
+  grands modèles en data center**.
+- **Prudence** : ce sont des chiffres communiqués par le fabricant. La
+  phase 0.3 consiste à les mesurer réellement (tokens/s, p95, conso/W)
+  sur silicium vs émulateur, avant tout engagement d'architecture.
+- **Datasheet officielle** : demande en cours auprès de VSORA ; à déposer
+  dans `docs/vsora/` à réception (voir `docs/vsora/README.md` pour la
+  provenance et les conditions de licence).
+- **Conséquence de conception** : Vsora vise l'**inférence** ; le
+  préentraînement massif reste sur cluster externe (GPU ou ferme dédiée),
+  la pile Hurd/Vsora sert le **serving**, l'orchestration et les boucles
+  d'auto-entraînement incrémental (fine-tuning, feedback, distillation).
+
+## Principes directeurs (hérités du projet)
+
+1. Un translator = un contrat gelé (SPEC.md), testé sur hôte Linux **et**
+   sur la cible (VM/émulateur puis silicium Vsora).
+2. Les poids ne changent que via `load` d'un fichier versionné ; tout
+   artefact (modèle, release logicielle, config) est versionné dans `/db`.
+3. Sécurité et robustesse en continu : fuzz, ASan/UBSan, suite
+   `security-tests.sh`, revue des translators à chaque phase.
+4. Benchmarks publiés à chaque release (`docs/BENCHMARKS.md`).
+5. GPLv3+, C23/POSIX, zéro dépendance externe pour les cœurs.
+
+---
+
+## Phase 0 — Portage de GNU/Hurd sur Vsora (dépôt `hurd`)
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 0.1 Émulateur/simulateur AD1028 | Cible QEMU-like ou simulateur du jeu d'instructions Vsora + harness CI | `make check` de la pile GNU AI tourne dans l'émulateur |
+| 0.2 Boot gnumach | Portage du micro-noyau (SMP, ordonnancement, mémoire) sur l'ISA Vsora | Boot « hello world » + shell Hurd dans l'émulateur |
+| 0.3 Pilotes | HBM3e comme mémoire, contrôleur réseau (100/400 GbE), NVMe, IOMMU | `dd`/`iperf` stables ; **bench Vsora réel** (tokens/s, p95, W) vs chiffres revendiqués |
+| 0.4 Translators de base | trivfs/netfs stables sur silicium, `settrans` de `/llm1`, `/db`, `/web` | `benchmarks/loadtest-hurd.sh` vert sur nœud Vsora |
+| 0.5 Couche calcul | Translator `/dev/vsora` exposant l'accélérateur (files de commandes, DMA, files de travaux) | forward d'un mini-transformer accéléré mesuré, latence p99 publiable |
+
+## Phase 1 — `neuron-translator` : le cœur LLM moderne
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 1.1 Transformer complet | `src/llm.c` porté à l'échelle : BPE (vocab 8k–32k), KV-cache, génération top-p/top-k streaming, contexte 4k | génération cohérente sur corpus de test, perplexité en baisse monotone |
+| 1.2 Backend Vsora | backend de calcul via `/dev/vsora` (matmul/attention), repli CPU float32 bit-compatible | même sortie CPU vs Vsora à 1e-4 près ; bench publié |
+| 1.3 Quantification | poids int8/int4 pour tenir dans le cache/HBM de la puce | qualité (perplexité) dans 1 % du float32 |
+| 1.4 Format `.llm` v2 | versionnage immuable, `traininfo`, checksum, chargement transactionnel | fuzz `.llm` v1/v2 : 0 crash, rejets EINVAL propres |
+| 1.5 Sharding | `slice A:B` + `shard` sur `/llm1..N`, KV-cache passé entre shards (pipeline parallelism) | forward shardé == forward local à 1e-6, mesuré sur nœud Vsora |
+
+## Phase 2 — `httpfs-translator` : ingestion de corpus à l'échelle
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 2.1 Crawl distribué | `/web` + file de crawl persistée dans `/db`, reprise après crash, politeness (robots, rate-limit) | 1 M de pages ingérées, 0 trou après kill/reboot, doublons = 0 (SHA-256) |
+| 2.2 Parsers | htmlfs/jsonfs/csvfs durcis, streaming (fichiers > fenêtre 64 Kio) | `http_status=206` tracé, pas de 200 trompeur |
+| 2.3 Curation | filtres qualité/langue/dédup appliqués à la volée, stats dans `/db` | taux de rejet mesurable, reproductible (seed) |
+
+## Phase 3 — `data-base-translator` : `/db` cluster data center
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 3.1 Cluster PostgreSQL | réplication (primaire + réplicas sur nœuds Vsora), bascule automatique | perte 0 transaction validée en tuant un nœud mid-run |
+| 3.2 Partitionnement | `runs`, `training_data`, `models` partitionnés par plage de temps | requête historique < 1 s sur 10^8 lignes |
+| 3.3 Snapshots | sauvegarde/restauration incrémentale de `/db` comme fichiers POSIX | restore complet vérifié en VM/émulateur |
+| 3.4 Contrats étendus | `select` reichen (filtres, agrégats) pour l'auto-entraînement et l'auto-upgrade | `make check` 4/4 + VM |
+
+## Phase 4 — `orchestrator-translator` : scheduler de data center
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 4.1 Placement multi-nœuds | le scheduler choisit les nœuds Vsora (topologie, charge, santé) | run 32 instances réparti sur 4 nœuds, 32/32 OK |
+| 4.2 File d'attente | FIFO persistée dans `/db`, priorités, annulation, reprise après crash | kill mid-run → run repris/rejoué, aucun trou |
+| 4.3 Autoscaling | monte/démonte des `/llmN` selon la charge (métriques E5) | scale 4→32 en < 30 s, retour à 4 en cas de baisse |
+| 4.4 Canary de modèles | déploiement d'une nouvelle version de modèle sur 1/N, promotion si score meilleur | rollback auto si régression > seuil (score A4) |
+| 4.5 World-agent v3 | `agent` avec `fleet`, `web_get`, `node_write` sandboxé, budget de calcul | tests host + émulateur + silicium |
+
+## Phase 5 — `inference-translator` : interface opérateur
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 5.1 CLI data center | `/reply`, `/conversation`, `/stats` (flotte, nœuds, conso) | `make check` 6/6 host + cible |
+| 5.2 Feedback | `/good` `/bad` + ingestion idempotente dans `feedback` | doublons = 0 au second passage |
+| 5.3 API | `gnuai-api` (E4) : `POST /run /conversation /feedback /train /upgrade`, `GET /metrics /health` | E2E : curl → JSON, 404 propre, métriques cohérentes avec `/db` |
+
+## Phase 6 — Image nœud data center (`mistral-vm-debian-hurd` → `vsora-node`)
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 6.1 Image Vsora | Debian GNU/Hurd embarquée pour nœud Vsora (boot, /db, /llm1..N, /orchestrate, /api, /web au boot) | boot < 60 s, flotte montée, `make check` vert sur le nœud |
+| 6.2 Supervision | watchdog, heartbeat vers `/db`, alerte Prometheus | nœud mort détecté < 10 s, runs redirigés |
+| 6.3 Provisionnement | déploiement automatisé (PXE/HTTP via `/web`), config versionnée dans `/db` | 16 nœuds provisionnés en < 10 min, état identique et vérifié |
+
+## Phase 7 — Auto-entraînement (boucle fermée modèle)
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 7.1 Collecte continue | autolearn (seuil de confiance) + `/good /bad` + `conversation://` + crawl ciblé `/web` → `training_data` | `autolearn://run-N` archivés, dédup SHA-256 |
+| 7.2 Curation auto | filtres qualité, dédup sémantique, équilibrage des sources | jeu d'entraînement reproductible (hash du dataset) |
+| 7.3 Entraînement incrémental | trainer (SGD/momentum puis AdamW) sur le cluster, émet `.llm` v2, archive dans `models` (version = max+1) | loss en baisse monotone sur jeu fixe de 100 paires |
+| 7.4 Évaluation auto | perplexité held-out + mini-benchmark QA + score A4 en prod (shadow mode) | promotion uniquement si meilleur sur les 3 critères |
+| 7.5 Promotion/rollback | l'orchestrateur déploie la version gagnante (canary 4.4) | rollback auto en < 60 s si incident ou régression |
+
+## Phase 8 — Auto-upgrade (boucle fermée logicielle)
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 8.1 Source de releases | releases des translators publiées (tag + artefact) et ingérées via `/web` ou `/db` | vérification de signature/checksum à l'ingestion |
+| 8.2 Déploiement canary | nouvelle version déployée sur 1 nœud, `make check` + fuzz + `security-tests.sh` joués **sur le nœud** | 0 crash, 0 régression de bench > 20 % |
+| 8.3 Promotion flotte | déploiement progressif nœud par nœud, état dans `/db` | flotte à 100 % en < 1 h, chaque étape tracée |
+| 8.4 Rollback auto | incident (métriques, erreurs, crash) → retour à la version précédente, translators restaurés via `load`/redémarrage | rollback < 60 s, aucun trou de service (file 4.2) |
+| 8.5 Auto-amélioration du code | le world-agent ouvre des propositions (issues/PR) de correctifs à partir des `incidents`, revues humaines obligatoires | aucune fusion sans revue humaine + tests verts |
+
+## Phase 9 — Data center : cluster, réseau, souveraineté
+
+| Sous-phase | Livrables | Acceptation |
+|---|---|---|
+| 9.1 Réseau | translator réseau (socket ↔ fichiers) ou pilotes NIC Vsora, 400 GbE | iperf stable, latence inter-nœuds p99 publiée |
+| 9.2 Multi-tenant | isolation par UID (contrat Hurd existant), quotas par `models`/runs dans `/db` | test d'isolation : un tenant ne lit pas l'autre |
+| 9.3 Chiffrement | données au repos (PostgreSQL) et en transit (TLS via `/web`) | audit sécurité externe |
+| 9.4 Métriques/alerting | Prometheus (`gnuai_*` + per-nœud Vsora : tokens/s, W, température) | dashboard, alerte régression > 20 % (D3) |
+| 9.5 Souveraineté | pile 100 % GPLv3+, build reproductible, miroirs internes | `scripts/release.sh` produit des artefacts bit-identiques |
+
+## Jalons proposés
+
+| Jalon | Contenu | Cible |
+|---|---|---|
+| V0.2 | phases 0.1–0.2 + 1.1 en émulateur | LLM mini-transformer génératif sur Hurd émulé |
+| V0.3 | phase 0.3–0.5 + 1.2 : premier silicium Vsora, bench réel publié | tokens/s et W mesurés |
+| V0.4 | phases 2–4 : cluster 4 nœuds, auto-entraînement 7.1–7.3 | modèle v2 promu automatiquement |
+| V0.5 | phases 5–6 + 8 : auto-upgrade canary sur flotte | rollback auto démontré |
+| V1.0 | phase 9 complète : data center souverain opérationnel | SLA 99,9 %, audit sécurité |
+
+## Risques et inconnues
+
+- **ISA Vsora non documenté publiquement** : la phase 0.1 dépend de la
+  divulgation (SDK, simulateur) par le fabricant ; prévoir un contrat
+  d'abstraction (`/dev/vsora`) pour garder le cœur portable.
+- **Chiffres Vsora revendiqués** : à mesurer (0.3) avant toute décision.
+- **Préentraînement massif hors pile** : l'auto-entraînement couvre
+  fine-tuning/feedback/distillation, pas le préentraînement initial.
+- **Sécurité de l'auto-upgrade** : aucune mise à jour auto sans tests
+  verts + revue humaine (8.5) — c'est une règle absolue du projet.
