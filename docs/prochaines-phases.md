@@ -50,6 +50,33 @@
 - **Acceptation** : tuer le translator mid-run, le relancer → le run
   reprend ou est rejoué, aucun trou dans `runs`.
 
+## D — Prochaines phases (tests, benchmarks, industrialisation)
+
+### D1 — Harnais de benchmarks versionné (fait, à pérenniser)
+- `GNU-AI-SOFTWARE/benchmarks/` : `unit-tests.sh` (26 tests), `neuron-microbench.c`,
+  `loadtest-hurd.sh` ; résultats de référence dans `docs/BENCHMARKS.md`.
+- **Acceptation** : un `sh benchmarks/unit-tests.sh` vert sur hôte et VM ;
+  seuils de non-régression dans le loadtest (latence run 32 < 2 s, débit > 60 runs/min).
+
+### D2 — CI multi-plateforme
+- GitHub Actions : build + `make check` sur Linux pour les 5 translators,
+  job séparé VM Hurd (QEMU) pour les mêmes tests + loadtest.
+- **Acceptation** : badge vert sur `main`, artefacts de benchmark publiés.
+
+### D3 — Tests de charge continus
+- Loadtest Hurd en cron sur la VM, courbe de débit historisée,
+  alerte si régression > 20 %.
+- **Acceptation** : 7 jours de courbes sans chute inexpliquée.
+
+### D4 — Fuzz des contrats de fichiers/commandes
+- Fuzzer maison (ou libFuzzer) sur `network_load` (.nn v2/v3/v4) et sur
+  les parsers de commandes /db, /orchestrate, neurone.
+- **Acceptation** : 0 crash en 1 h de fuzz ; rejets propres (EINVAL) uniquement.
+
+### D5 — Revue de code systématique + sanitizers en CI
+- ASan/UBSan sur tous les tests C en CI (déjà propre localement en 0.1.2).
+- Revue documentée des translators Hurd (threads, arènes statiques).
+
 ## Compte rendu — où en est le projet (2026-11-30)
 
 | Couche | État | Preuve |
