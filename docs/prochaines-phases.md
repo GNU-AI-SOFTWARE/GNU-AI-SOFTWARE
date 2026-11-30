@@ -127,9 +127,12 @@ Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
    renvoyée telle quelle en `application/json`. Vérifié en E2E sur la VM QEMU
    (`tests/test_api.sh` host 9/9, E2E : POST /run → run_id 1, POST /shard → sortie
    identique au forward local).
-5. **E5 — Observabilité** : `/metrics` (runs, latence, incidents,
-   poids appris, autolearn archivés) + charge continue en cron VM avec
-   alerte de régression > 20 % (D3).
+5. **E5 — Observabilité** ✅ livré (`{"command": "metrics"}` sur /orchestrate + `GET /metrics` sur gnuai-api)
+   Compteurs Prometheus (`text/plain; version=0.0.4`) issus du stockage (mem et /db) :
+   `gnuai_runs_total`, `gnuai_run_instances_total`, `gnuai_incidents_total`,
+   `gnuai_learned_weights_total`, `gnuai_training_records_total`, `gnuai_models_total`,
+   `gnuai_current_run_id`, `gnuai_instances_online`. Vérifié en E2E VM QEMU.
+   Reste : charge continue en cron VM avec alerte de régression > 20 % (D3).
 6. **E6 — Fuzz + robustesse** : fuzz des parsers `.nn` v2/v3/v4/v5 et
    des commandes (D4) ; reprise sur crash du translator (file d'attente
    persistée des descripteurs).
