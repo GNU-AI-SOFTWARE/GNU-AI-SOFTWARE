@@ -37,8 +37,9 @@ propres sur les cœurs C). Charge Hurd (32 /llm) : latence run 0,51 s
 forward dense 75,9 µs · forward 10^12 sparsique 200 ms · run 32
 instances ~1 s (32/32 OK) · `make check` : 3/3, 4/4, 5/5, 6/6 (hôte+VM).
 
-## Prochaines phases
+## Prochaines phases (feuille de route E, post-0.1.2)
 
-C1 benchmarks CI · C2 vrai entraînement (rétropropagation, `.nn` v4) ·
-C3 flotte 32 permanente + sharding · C4 API HTTP · C5 métriques ·
-C6 robustesse (reprise sur crash). Détails : `prochaines-phases.md`.
+E1 CI verte Linux+Hurd · E2 vrai entraînement (rétropropagation, `.nn` v5) ·
+E3 sharding 10^12 sur /llm1..32 · E4 API HTTP/JSON · E5 métriques + charge
+continue · E6 fuzz + reprise sur crash · E7 doc vivante.
+Détails et critères d'acceptation : `prochaines-phases.md`.

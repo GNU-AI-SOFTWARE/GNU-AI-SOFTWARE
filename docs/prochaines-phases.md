@@ -77,17 +77,46 @@
 - ASan/UBSan sur tous les tests C en CI (déjà propre localement en 0.1.2).
 - Revue documentée des translators Hurd (threads, arènes statiques).
 
-## Compte rendu — où en est le projet (2026-11-30)
+## E — Feuille de route post-0.1.2 (2026-11-30)
+
+Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
+
+1. **E1 — CI verte multi-plateforme** (base de tout le reste)
+   GitHub Actions : build + `benchmarks/unit-tests.sh` (26 tests) sur Linux,
+   job QEMU Hurd pour les mêmes tests + `loadtest-hurd.sh` avec seuils
+   (latence run-32 < 2 s, débit > 60 runs/min). Badge sur `main`.
+2. **E2 — Vrai entraînement** (remplace les poids pseudo-aléatoires)
+   Rétropropagation côté trainer externe sur les exemples
+   `autolearn://` / `feedback://` / `conversation://` de `/db`,
+   nouveau `.nn` v5, historisé dans `models`. Critère : loss en baisse
+   mesurable sur un jeu fixe ; `/reply` classe la bonne source en rang 1.
+3. **E3 — Sharding du modèle 10^12 sur la flotte**
+   Répartir les couches du modèle sparsique sur /llm1..32 (déjà
+   possible en conversations), sortie identique au local.
+4. **E4 — API HTTP/JSON** au-dessus de `/orchestrate` et `/db`
+   (`POST /run`, `GET /watch`, `POST /conversation`, `POST /feedback`),
+   contrats identiques au protocole fichiers.
+5. **E5 — Observabilité** : `/metrics` (runs, latence, incidents,
+   poids appris, autolearn archivés) + charge continue en cron VM avec
+   alerte de régression > 20 % (D3).
+6. **E6 — Fuzz + robustesse** : fuzz des parsers `.nn` v2/v3/v4/v5 et
+   des commandes (D4) ; reprise sur crash du translator (file d'attente
+   persistée des descripteurs).
+7. **E7 — Documentation vivante** : BENCHMARKS.md régénéré à chaque
+   release, SYNTHESE.md à jour, changelog par version (0.1.3…).
+
+## Compte rendu — où en est le projet (2026-11-30, release 0.1.2)
 
 | Couche | État | Preuve |
 |---|---|---|
-| neuron-translator | v1.0 + phase 4 sparsique 10^12 (`.nn` v3) | `make check` 3/3 hôte+VM ; 1 001 002 000 000 params logiques, 31 Mio sur disque |
+| neuron-translator | v1.0 + phase 5 sparsique 10^12 (`.nn` v3) + **v4 brain-inspired** (leaky, rec, mod, énergie, rate, vote) | `make check` 3/3 hôte+VM ; 1 001 002 000 000 params logiques, 31 Mio sur disque |
 | data-base-translator | contrat gelé + A3 select + B3 ingest_jobs + A4 aggregator_state + B4 feedback/models | `make check` 4/4 hôte+VM |
-| orchestrator-translator | netfs, A3 replay/history, A4 scores/auto/watch, autolearn | `make check` 5/5 hôte+VM ; run 32/32 done |
+| orchestrator-translator | netfs, A3 replay/history, A4 scores/auto/watch, autolearn, **conversation 32 /llm** | `make check` 5/5 hôte+VM ; run 32/32 done, `conversation://run-18` archivé |
 | inference-translator | B3 `--from`, B4 `/good` `/bad` `--from-feedback`, `/stats` flotte 32 | `make check` 6/6 hôte+VM |
-| VM Hurd | benchmarks publiés | `/root/benchmarks/RESULTS.md` |
+| benchmarks | `benchmarks/unit-tests.sh` 26/26 Linux, 23/23 Hurd ; charge 117 runs/min à 32 instances | `docs/BENCHMARKS.md`, `/root/benchmarks/` |
 
 Boucle d'apprentissage complète : run → score (A4) → autolearn archive
 les runs confiants → `--from-feedback` ré-ingère → modèle versionné
-(B4). Prochaine marche la plus utile : **C2** (vrai entraînement), puis
-**C1** (CI perf).
+(B4) ; les 32 instances conversent (`conversation`) et tout est stocké
+dans `/db`. Prochaine marche la plus utile : **E1** (CI verte), puis
+**E2** (vrai entraînement).
