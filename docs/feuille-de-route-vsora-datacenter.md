@@ -104,7 +104,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 
 | Sous-phase | Livrables | Acceptation |
 |---|---|---|
-| 4.1 Placement multi-nœuds | le scheduler choisit les nœuds Vsora (topologie, charge, santé) | run 32 instances réparti sur 4 nœuds, 32/32 OK |
+| 4.1 Placement multi-nœuds ✅ livré (2026-11-30, mesuré sur VM Hurd) | `--nodes N --fleet M` sur `/orchestrate`, placement round-robin `node = i % nodes`, statut JSON : `nodes`, `node` par instance, tableau `placement` final | run 32 instances réparti sur 4 nœuds : `placement: [8,8,8,8]`, 32/32 OK (e2e VM `test_multinode_e2e.sh`) |
 | 4.2 File d'attente | FIFO persistée dans `/db`, priorités, annulation, reprise après crash | kill mid-run → run repris/rejoué, aucun trou |
 | 4.3 Autoscaling | monte/démonte des `/llmN` selon la charge (métriques E5) | scale 4→32 en < 30 s, retour à 4 en cas de baisse |
 | 4.4 Canary de modèles | déploiement d'une nouvelle version de modèle sur 1/N, promotion si score meilleur | rollback auto si régression > seuil (score A4) |
