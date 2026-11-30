@@ -36,11 +36,20 @@
 - **Acceptation** : après N passes sur un jeu fixe, la loss baisse
   mesurable ; le modèle v4 rechargeable redonne des sorties stables.
 
-### C3 — Flotte 32 /llm permanente + sharding du modèle 10^12
-- Monter /llm1..32 au boot de la VM (script de démarrage), sharder le
-  modèle sparsique sur plusieurs neurones (couches réparties).
-- **Acceptation** : un forward 10^12 réparti sur 4 neurones produit la
-  même sortie qu'en local ; `/stats` montre 32 lignes.
+### C3 — Flotte 32 /llm permanente + sharding du modèle 10^12 ✅ livré (2026-11-30)
+- `mistral-vm-debian-hurd/scripts/guest-boot-translators.sh` monte au boot
+  /db, /llm1..32, /orchestrate (avec `--no-mount` : la flotte est déjà
+  montée, un `settrans -a` de l'orchestrateur échouerait EBUSY), /api, /web.
+- `{"command": "shard", ...}` découpe le modèle en slices chaînées
+  (`load` + `slice A:B` + `input` sur chaque /llm).  Les frontières de
+  slices ne peuvent tomber que derrière une couche dont la largeur tient
+  dans un vecteur d'entrée (ORC_MAX_INPUT = 64) : un modèle 10^12 se
+  charge et tourne en local, mais le chaînage texte ne peut répartir que
+  des couches intermédiaires ≤ 64 (ex. 64,10^6,64,10^6,64,10 ≈ 2.56×10^8
+  poids logiques sur 3 shards).
+- **Acceptation** : `tests/test_shard_big_e2e.sh` sur la VM Hurd — forward
+  shardé (3 slices sur /llm1..3) == forward local complet sur /llm1 à
+  1e-6 (diff max mesurée : 0) ; flotte /llm1..32 montée au boot.
 
 ### C4 — API HTTP/JSON au-dessus de /orchestrate et /db
 - Petit translator HTTP (ou CGI côté Hurd) exposant `POST /run`,

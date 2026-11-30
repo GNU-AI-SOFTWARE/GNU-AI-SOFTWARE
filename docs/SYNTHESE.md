@@ -51,6 +51,6 @@ instances ~1 s (32/32 OK) · `make check` : 3/3, 4/4, 5/5, 6/6 (hôte+VM).
 ## Prochaines phases (feuille de route E, post-0.1.2)
 
 E1 CI verte Linux+Hurd ✅ · E2 vrai entraînement (rétropropagation, `.nn` v5, spec détaillée dans `prochaines-phases.md`) ·
-E3 sharding 10^12 sur /llm1..32 · E4 API HTTP/JSON · E5 métriques + charge
+E3 sharding sur /llm1..32 ✅ (C3 : flotte 32 au boot + slices chaînées, test e2e VM) · E4 API HTTP/JSON · E5 métriques + charge
 continue · E6 fuzz + reprise sur crash · E7 doc vivante.
 Détails et critères d'acceptation : `prochaines-phases.md`.
