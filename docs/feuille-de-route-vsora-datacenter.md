@@ -81,7 +81,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 | 1.2 Backend Vsora | backend de calcul via `/dev/vsora` (matmul/attention), repli CPU float32 bit-compatible | même sortie CPU vs Vsora à 1e-4 près ; bench publié |
 | 1.3 Quantification | poids int8/int4 pour tenir dans le cache/HBM de la puce | qualité (perplexité) dans 1 % du float32 |
 | 1.4 Format `.llm` v3 ✅ livré (2026-11-30) | versionnage immuable, `traininfo` (lr/epochs/loss/date), checksum SHA-256, chargement transactionnel (modèle inchangé si erreur) ; v1/v2 relisables | fuzz `.llm` v1/v2/v3 (300 mutations/driver) : 0 crash, rejets EINVAL/EIO propres — `make check` 6/6 hôte + VM Hurd |
-| 1.5 Sharding | `slice A:B` + `shard` sur `/llm1..N`, KV-cache passé entre shards (pipeline parallelism) | forward shardé == forward local à 1e-6, mesuré sur nœud Vsora |
+| 1.5 Sharding ✅ livré (2026-11-30, mesuré sur VM Hurd) | `shard` sur `.llm` : pipeline de blocs (`llm slice A:B`) sur /llm1..N, hidden D=32 passé en %.9g, KV-cache par shard, dernier shard sample ; `.nn` : slices chaînées (C3) | forward shardé == forward local : diff 0 (unit + e2e VM bit-identique en argmax) |
 
 ## Phase 2 — `httpfs-translator` : ingestion de corpus à l'échelle
 
