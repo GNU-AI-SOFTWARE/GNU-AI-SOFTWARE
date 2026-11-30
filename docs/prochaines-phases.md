@@ -114,9 +114,11 @@ Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
      toujours vert, v2/v3/v4 loadables ; (d) benchmark : le forward
      entraîné n'est pas plus lent que le forward pseudo-aléatoire
      (même arène, pas d'allocation dans le passe avant).
-3. **E3 — Sharding du modèle 10^12 sur la flotte**
-   Répartir les couches du modèle sparsique sur /llm1..32 (déjà
-   possible en conversations), sortie identique au local.
+3. **E3 — Sharding du modèle sur la flotte** ✅ livré (neuron `slice A:B` + orchestrator `{"command": "shard", ...}`)
+   Les couches 1..L-1 du modèle sont découpées en N tranches contiguës ; la tranche i tourne sur /llm i+1
+   (`load`, `slice A:B`, `input`), la sortie de chaque tranche est l'entrée de la suivante.
+   Acceptation vérifiée : sortie shardée (3 tranches, VM Hurd) identique au forward local à 1e-6 près
+   (`tests/test_slice.c` neurone, `tests/test_shard.c` orchestrateur, E2E QEMU).
 4. **E4 — API HTTP/JSON** au-dessus de `/orchestrate` et `/db`
    (`POST /run`, `GET /watch`, `POST /conversation`, `POST /feedback`),
    contrats identiques au protocole fichiers.
