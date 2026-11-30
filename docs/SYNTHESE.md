@@ -1,4 +1,4 @@
-# GNU AI — synthèse (2026-11-30)
+# GNU AI — synthèse (2026-11-30, version 0.1.2)
 
 Pile de translators GNU/Hurd qui fait tourner un « LLM » sigmoïde :
 un orchestrateur répartit les tâches sur des neurones montés en
@@ -27,7 +27,12 @@ A1b netfs · A3 replay/history · B3 ingestion idempotente+cron ·
 A4 scores+poids appris+`auto`+watch · B4 feedback+modèles versionnés ·
 phase 4 neurone sparsique 10^12 · autolearn 32 /llm.
 
-## Chiffres VM (2026-11-30)
+## Chiffres VM (2026-11-30, release 0.1.2)
+
+Tests : 26/26 sur hôte Linux, 23/23 sur VM Hurd (make check, + ASan/UBSan
+propres sur les cœurs C). Charge Hurd (32 /llm) : latence run 0,51 s
+(1→32 instances), débit 117 runs/min à 32 instances, 5 conversations
+4×32 OK.
 
 forward dense 75,9 µs · forward 10^12 sparsique 200 ms · run 32
 instances ~1 s (32/32 OK) · `make check` : 3/3, 4/4, 5/5, 6/6 (hôte+VM).
