@@ -8,6 +8,7 @@
 \usepackage[french]{babel}
 \shorthandoff{;:!?}
 \usepackage{lmodern}
+\usepackage{textcomp}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
 \usepackage{listings}
@@ -58,7 +59,8 @@
 \begin{frame}{Architecture : cinq translators, un système de fichiers}
   \centering
   \begin{tikzpicture}[
-    node distance=7mm and 10mm,
+    scale=0.72, transform shape,
+    node distance=6mm and 8mm,
     box/.style={draw=gnublue, thick, rounded corners, fill=gnublue!7,
                 minimum width=4.6cm, minimum height=1.05cm, align=center},
     arr/.style={-{Stealth[length=2.2mm]}, very thick, gnublue}
@@ -82,7 +84,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------- principe
-\begin{frame}{Le protocole : une ligne JSON écrite, une ligne lue}
+\begin{frame}[fragile]{Le protocole : une ligne JSON écrite, une ligne lue}
   \begin{columns}
     \begin{column}{0.55\textwidth}
       \begin{itemize}
@@ -110,7 +112,7 @@
 \section{Les briques}
 
 % ---------------------------------------------------------------- neuron
-\begin{frame}{neuron-translator : le neurone monté en \texttt{/llm}$<N>$}
+\begin{frame}[fragile]{neuron-translator : le neurone monté en \texttt{/llm}$<N>$}
   \begin{columns}
     \begin{column}{0.52\textwidth}
       \centering
@@ -147,9 +149,10 @@ Output:
 \end{frame}
 
 % ---------------------------------------------------------------- orchestrator
-\begin{frame}{orchestrator-translator : \texttt{/orchestrate}, le chef d'orchestre}
+\begin{frame}[fragile]{orchestrator-translator : \texttt{/orchestrate}, le chef d'orchestre}
   \centering
   \begin{tikzpicture}[
+    scale=0.85, transform shape,
     node distance=6mm,
     box/.style={draw=gnublue, thick, rounded corners, fill=gnublue!7, minimum width=3.4cm, minimum height=0.95cm, align=center},
     arr/.style={-{Stealth[length=2mm]}, very thick, gnublue}
@@ -173,7 +176,7 @@ $ cat /orchestrate
 \end{frame}
 
 % ---------------------------------------------------------------- db + http
-\begin{frame}{data-base-translator (\texttt{/db}) et httpfs-translator (\texttt{/web}, \texttt{gnuai-api})}
+\begin{frame}[fragile]{data-base-translator (\texttt{/db}) et httpfs-translator (\texttt{/web}, \texttt{gnuai-api})}
   \begin{columns}
     \begin{column}{0.5\textwidth}
       \textbf{/db} : persistance PostgreSQL, tables gelées
@@ -232,7 +235,7 @@ $ curl http://127.0.0.1:8080/metrics   # Prometheus
 \section{Le world agent (phase LLM)}
 
 % ---------------------------------------------------------------- agent
-\begin{frame}{World agent : une boucle percevoir $\rightarrow$ planifier $\rightarrow$ agir $\rightarrow$ observer}
+\begin{frame}[fragile]{World agent : une boucle percevoir $\rightarrow$ planifier $\rightarrow$ agir $\rightarrow$ observer}
   \centering
   \begin{tikzpicture}[
     node distance=8mm,
@@ -256,7 +259,7 @@ scripts/llm-say.sh /llm1 "quelle heure est-il ?"   # write sur le nœud, read de
 \end{frame}
 
 % ---------------------------------------------------------------- contrat agent
-\begin{frame}{World agent : contrat JSON et outils}
+\begin{frame}[fragile]{World agent : contrat JSON et outils}
   \begin{columns}
     \begin{column}{0.5\textwidth}
       \begin{lstlisting}[language=JSON]
