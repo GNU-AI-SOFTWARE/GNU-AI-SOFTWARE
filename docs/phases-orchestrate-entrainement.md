@@ -41,6 +41,16 @@
 >   modèle v1→v3.
 > - 🎉 **Toutes les phases A1b/A3/B3/A4/B4 sont livrées, testées sur
 >   VM Debian GNU/Hurd et poussées sur `main`** (2026-11-28).
+> - ✅ **Autolearn** (2026-11-30) : boucle d'auto-apprentissage côté
+>   `/orchestrate` — `{"command":"autolearn","enabled":true,
+>   "threshold":0.8}` archive les runs confiants dans `training_data`
+>   (`autolearn://run-N`, dédup SHA-256). Vérifié avec **32 /llm
+>   montés** : run 32 instances done 32/32, `autolearn://run-13`
+>   archivé. Voir aussi la **phase 4** du neuron-translator (modèle
+>   sparsique 10^12 paramètres, `.nn` v3), les benchmarks VM
+>   (`/root/benchmarks/RESULTS.md`) et `/stats` enrichi (flotte
+>   /llm1..32). Prochaines phases : `prochaines-phases.md` ;
+>   synthèse digeste : `SYNTHESE.md`.
 
 Proposition de suite, en continuité des `PLAN.md` existants
 (`orchestrator-translator` : phases 0–1 livrées et vérifiées sur

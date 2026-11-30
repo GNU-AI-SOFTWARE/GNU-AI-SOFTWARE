@@ -1,0 +1,39 @@
+# GNU AI — synthèse (2026-11-30)
+
+Pile de translators GNU/Hurd qui fait tourner un « LLM » sigmoïde :
+un orchestrateur répartit les tâches sur des neurones montés en
+`/llmN`, persiste tout dans PostgreSQL via `/db`, et s'améliore en
+boucle. Tout est testé sur VM Debian GNU/Hurd (QEMU).
+
+```
+prompt → /inference → /orchestrate → /llm1..32 (neurones) → /db (PostgreSQL)
+              ↑________________________________________↓
+                    autolearn (runs confiants → training_data)
+                    /good /bad → feedback → --from-feedback → modèle versionné
+```
+
+## Les 4 briques
+
+| Brique | Rôle | Contrat clé |
+|---|---|---|
+| `neuron-translator` | neurone sigmoïde, forward pass, modèles `.nn` | v2 dense, **v3 sparsique 10^12 params** |
+| `data-base-translator` | `/db` : persistance PostgreSQL | tables gelées : runs, run_instances, training_data, incidents, ingest_jobs, aggregator_state, feedback, models |
+| `orchestrator-translator` | `/orchestrate` : runs asynchrones multi-instances | status/result en fichiers, replay, watch, **autolearn** |
+| `inference-translator` | client CLI `/inference` | `/reply`, `/entrainement`, `/good /bad`, `/stats` (CPU/MEM/DISK/NET + flotte /llm) |
+
+## Phases livrées
+
+A1b netfs · A3 replay/history · B3 ingestion idempotente+cron ·
+A4 scores+poids appris+`auto`+watch · B4 feedback+modèles versionnés ·
+phase 4 neurone sparsique 10^12 · autolearn 32 /llm.
+
+## Chiffres VM (2026-11-30)
+
+forward dense 75,9 µs · forward 10^12 sparsique 200 ms · run 32
+instances ~1 s (32/32 OK) · `make check` : 3/3, 4/4, 5/5, 6/6 (hôte+VM).
+
+## Prochaines phases
+
+C1 benchmarks CI · C2 vrai entraînement (rétropropagation, `.nn` v4) ·
+C3 flotte 32 permanente + sharding · C4 API HTTP · C5 métriques ·
+C6 robustesse (reprise sur crash). Détails : `prochaines-phases.md`.
