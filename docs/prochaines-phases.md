@@ -133,9 +133,13 @@ Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
    `gnuai_learned_weights_total`, `gnuai_training_records_total`, `gnuai_models_total`,
    `gnuai_current_run_id`, `gnuai_instances_online`. Vérifié en E2E VM QEMU.
    Reste : charge continue en cron VM avec alerte de régression > 20 % (D3).
-6. **E6 — Fuzz + robustesse** : fuzz des parsers `.nn` v2/v3/v4/v5 et
-   des commandes (D4) ; reprise sur crash du translator (file d'attente
-   persistée des descripteurs).
+6. **E6 — Fuzz + robustesse** ✅ fuzz livré (reprise sur crash = descripteurs persistés + `replay`, couvert par A3/test_pg.sh)
+   - neuron-translator `tests/fuzz.sh` + drivers `fuzz_nn`/`fuzz_cmd` : mutation de `.nn` v2/v3/v4
+     et des commandes ; 2000 mutations x 4 drivers, **0 crash** (host + VM Hurd), rejets EINVAL propres.
+   - orchestrator-translator `tests/fuzz.sh` + `fuzz_orc` : 300+ mutations de commandes JSON,
+     0 crash, rejets `invalid` propres. `ITERS=100000` pour un soak long.
+   - Reprise sur crash : chaque run est persisté dans `/db` à la soumission (A3) et `replay`
+     le rejoue après redémarrage du translator (couvert par test_pg.sh contre PostgreSQL).
 7. **E7 — Documentation vivante** : BENCHMARKS.md régénéré à chaque
    release, SYNTHESE.md à jour, changelog par version (0.1.3…).
 
