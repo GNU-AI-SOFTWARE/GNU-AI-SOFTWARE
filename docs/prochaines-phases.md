@@ -60,6 +60,18 @@
 - **Acceptation** : tuer le translator mid-run, le relancer → le run
   reprend ou est rejoué, aucun trou dans `runs`.
 
+## F — Post-0.1.2 livrées (2026-11-30, cette session)
+
+- **F1 — World-agent** ✅ livré (orchestrator `{"command": "agent"}` v1+v2 :
+  vote flotte `"fleet": N`, `web_get` via /web, `node_write` sandboxé,
+  `agent://run-N`, métriques `gnuai_agent_*`, tests host + VM Hurd)
+- **F2 — Sécurité/robustesse projet** ✅ livré : injection `system()` /
+  `where_val` / 404 API corrigées, race threads orchestrator, stack
+  overflow inference, stash stdin, dirent overflow, deadlock `..` et
+  HTTP 414/405 ; `benchmarks/security-tests.sh` (+ `--asan`) ALL OK
+- **C2 — `.nn` v5** ✅ livré (voir section C2)
+- **Outils VM** ✅ `scripts/sync-to-vm.sh` (sync host→VM + build)
+
 ## D — Prochaines phases (tests, benchmarks, industrialisation)
 
 ### D1 — Harnais de benchmarks versionné (fait, à pérenniser)

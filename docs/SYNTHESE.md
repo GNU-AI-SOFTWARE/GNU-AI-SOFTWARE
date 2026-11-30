@@ -1,4 +1,4 @@
-# GNU AI — synthèse (2026-11-30, version 0.1.2)
+# GNU AI — synthèse (2026-11-30, version 0.1.2, post-0.1.2 : world-agent + v5 + sécurité)
 
 Pile de translators GNU/Hurd qui fait tourner un « LLM » sigmoïde :
 un orchestrateur répartit les tâches sur des neurones montés en
@@ -22,6 +22,17 @@ prompt → /inference → /orchestrate → /llm1..32 (neurones) → /db (Postgre
 | `inference-translator` | client CLI `/inference` | `/reply`, `/entrainement`, `/good /bad`, `/stats` (CPU/MEM/DISK/NET + flotte /llm) |
 
 ## Phases livrées
+
+- **World-agent** (orchestrator) : `{"command": "agent"}` v1 + v2 (`fleet`
+  vote sur /llm1..N, `web_get` via /web, `node_write` sandboxé
+  /tmp/gnuai-agent/), persistance `agent://run-N`, métriques
+  `gnuai_agent_*`, tests host + VM Hurd.
+- **C2 — `.nn` v5** : trailer `TRN5` (lr/epochs/loss), `traininfo`,
+  trainer v5 + lecture `agent://` + `--archive` dans `models`.
+- **Sécurité/robustesse** : injection `system()`/`where_val`/404
+  corrigées, race threads orchestrator, stack overflow inference,
+  stash stdin, dirent, deadlock `..` et HTTP 414/405 ; suite
+  `benchmarks/security-tests.sh` (+ `--asan`) ALL OK host + VM.
 
 A1b netfs · A3 replay/history · B3 ingestion idempotente+cron ·
 A4 scores+poids appris+`auto`+watch · B4 feedback+modèles versionnés ·
