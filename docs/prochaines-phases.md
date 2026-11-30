@@ -18,7 +18,17 @@
 - **Acceptation** : `make check` publie un rapport de perf comparatif
   (seuils de non-régression : forward dense < 200 µs, run 32 < 10 s).
 
-### C2 — Persistance des poids appris côté neurone (vrai entraînement)
+### C2 — Persistance des poids appris côté neurone (vrai entraînement) ✅ livré (v5)
+
+- `.nn` **v5** : payload v4 + trailer 48 octets `TRN5` (lr, epochs, loss
+  finale, timestamp) ; v2/v3/v4 restent chargeables, v1 rejeté ;
+  commande `traininfo <lr> <epochs> <loss>` + ligne `Trained (v5):` dans
+  l'état du nœud (test_model.c, fuzz seed v5).
+- `train-from-db.py` : backprop SGD, lit aussi les transcriptions
+  `agent://run-N` (goal → answer), écrit du v5, `--archive` versionne
+  le modèle dans la table `models` (version = max+1).
+- Vérifié de bout en bout sur la VM Hurd : trainer → v5 → `load` sur
+  /llm1 → `Trained (v5): lr=0.5, epochs=15, final loss=1.8e-06`.
 - Actuellement les poids sont pseudo-aléatoires déterministes ; B4
   versionne le modèle mais n'entraîne pas. Ajouter un `train` côté
   neuron-translator (rétropropagation sur les exemples `autolearn://`
