@@ -254,7 +254,7 @@ $ curl http://127.0.0.1:8080/metrics   # Prometheus
   \textbf{Scriptable directement depuis les commandes des translators} — un simple \texttt{.sh} suffit :
   \begin{lstlisting}[language=bash]
 scripts/gnuai.sh /orchestrate '{"command": "agent", "goal": "...", "max_turns": 8}'
-scripts/llm-say.sh /llm1 "quelle heure est-il ?"   # write sur le nœud, read de l'état
+scripts/llm-say.sh /llm1 "quelle heure est-il ?"   # write sur le noeud, read de l'etat
   \end{lstlisting}
 \end{frame}
 
@@ -275,7 +275,7 @@ scripts/llm-say.sh /llm1 "quelle heure est-il ?"   # write sur le nœud, read de
    "trace": [{"turn": 1,
      "action": {"tool": "web_get", ...},
      "result": {...}}, ...],
-   "answer": "page archivée"}}
+   "answer": "page archivee"}}
       \end{lstlisting}
     \end{column}
     \begin{column}{0.48\textwidth}
