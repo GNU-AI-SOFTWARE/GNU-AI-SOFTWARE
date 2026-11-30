@@ -86,10 +86,34 @@ Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
    job QEMU Hurd pour les mêmes tests + `loadtest-hurd.sh` avec seuils
    (latence run-32 < 2 s, débit > 60 runs/min). Badge sur `main`.
 2. **E2 — Vrai entraînement** (remplace les poids pseudo-aléatoires)
-   Rétropropagation côté trainer externe sur les exemples
-   `autolearn://` / `feedback://` / `conversation://` de `/db`,
-   nouveau `.nn` v5, historisé dans `models`. Critère : loss en baisse
-   mesurable sur un jeu fixe ; `/reply` classe la bonne source en rang 1.
+
+   **Objectif** : passer d'un réseau à poids pseudo-aléatoires
+   déterministes à un modèle réellement appris, sans jamais modifier de
+   poids pendant l'inférence (contrat gelé du neuron-translator : la
+   plasticité reste un composant externe qui émet des `.nn`).
+
+   - **Trainer externe** `scripts/train-from-db.py` (inférence-translator
+     ou GNU-AI-SOFTWARE/scripts) : lit les paires (entrée, sortie) de
+     `/db` `training_data` (`autolearn://`, `feedback://`,
+     `conversation://`), entraîne par rétropropagation (SGD + momentum,
+     loss MSE ou cross-entropy) sur le format `.nn`, écrit un `.nn` v5.
+   - **Format `.nn` v5** : rétrocompatible (v2/v3/v4 chargeables, v1
+     rejeté) ; v5 ajoute les hyperparamètres d'entraînement (lr, epochs,
+     loss finale) dans le bloc dynamique, pas de changement de layout
+     des poids.
+   - **Versionnage** : chaque modèle entraîné est archivé dans `/db`
+     table `models` (name, version, payload hex), version = max+1.
+   - **Déploiement** : `load /path/model.nn` sur les /llm1..32 ; le
+     orchestrateur relit `models` pour choisir la version courante.
+   - **Boucle complète** : run → score (A4) → autolearn archive →
+     E2 entraîne → nouveau modèle versionné → déployé → meilleur score.
+   - **Acceptation** : (a) loss en baisse monotone sur un jeu fixe de
+     100 paires, mesurable dans le log du trainer ; (b) après N
+     feedbacks positifs, `/reply` classe la bonne source en rang 1 sur
+     un jeu de requêtes fixe (test déterministe) ; (c) `make check`
+     toujours vert, v2/v3/v4 loadables ; (d) benchmark : le forward
+     entraîné n'est pas plus lent que le forward pseudo-aléatoire
+     (même arène, pas d'allocation dans le passe avant).
 3. **E3 — Sharding du modèle 10^12 sur la flotte**
    Répartir les couches du modèle sparsique sur /llm1..32 (déjà
    possible en conversations), sortie identique au local.
