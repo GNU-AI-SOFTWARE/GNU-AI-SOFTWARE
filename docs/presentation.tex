@@ -158,7 +158,7 @@ Output:
     arr/.style={-{Stealth[length=2mm]}, very thick, gnublue}
   ]
     \node[box] (desc) {descripteur de tâche\\{\footnotesize instances, topologies, input, aggregate}};
-    \node[box, right=of desc] (sched) {scheduler\\{\footnotesize monte /llm$<$N$>}};
+    \node[box, right=of desc] (sched) {scheduler\\{\footnotesize monte /llm$<N>$}};
     \node[box, right=of sched] (inst) {/llm1..N\\{\footnotesize forward distribué}};
     \node[box, right=of inst] (agg) {agrégateur\\{\footnotesize majorité / moyenne + confiance}};
     \node[box, below=of sched, yshift=-4mm] (db) {/db : runs, run\_instances};
@@ -288,7 +288,7 @@ scripts/llm-say.sh /llm1 "quelle heure est-il ?"   # write sur le nœud, read de
       \end{itemize}
       \textbf{Sécurité} : pas de shell, pas de fichier arbitraire, pas de secret,
       pas de poids modifiés en inférence. Le LLM n'est adressé que par
-      \texttt{write}/\texttt{read} sur \texttt{/llm$<$N$>$}.
+      \texttt{write}/\texttt{read} sur \texttt{/llm$<N>$}.
     \end{column}
   \end{columns}
 \end{frame}
