@@ -85,7 +85,7 @@ Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
    GitHub Actions : build + `benchmarks/unit-tests.sh` (26 tests) sur Linux,
    job QEMU Hurd pour les mêmes tests + `loadtest-hurd.sh` avec seuils
    (latence run-32 < 2 s, débit > 60 runs/min). Badge sur `main`.
-2. **E2 — Vrai entraînement** (remplace les poids pseudo-aléatoires)
+2. **E2 — Vrai entraînement** ✅ livré (inference-translator 0.1.2 : `/entrainement --train`)
 
    **Objectif** : passer d'un réseau à poids pseudo-aléatoires
    déterministes à un modèle réellement appris, sans jamais modifier de
