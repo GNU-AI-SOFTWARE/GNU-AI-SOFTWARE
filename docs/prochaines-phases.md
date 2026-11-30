@@ -119,9 +119,14 @@ Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
    (`load`, `slice A:B`, `input`), la sortie de chaque tranche est l'entrée de la suivante.
    Acceptation vérifiée : sortie shardée (3 tranches, VM Hurd) identique au forward local à 1e-6 près
    (`tests/test_slice.c` neurone, `tests/test_shard.c` orchestrateur, E2E QEMU).
-4. **E4 — API HTTP/JSON** au-dessus de `/orchestrate` et `/db`
-   (`POST /run`, `GET /watch`, `POST /conversation`, `POST /feedback`),
-   contrats identiques au protocole fichiers.
+4. **E4 — API HTTP/JSON** ✅ livré (httpfs-translator : binaire `gnuai-api`)
+   `gnuai-api --port 8080 --orchestrate /orchestrate --db /db` sert en HTTP/JSON :
+   `POST /run` `/watch` `/conversation` `/shard` `/replay` `/autolearn` → `/orchestrate`,
+   `POST /feedback` → `/db`, `GET /status` `/history` `/health`, 404 JSON propre.
+   Le corps de la requête EST la commande écrite sur le nœud ; la réponse du nœud est
+   renvoyée telle quelle en `application/json`. Vérifié en E2E sur la VM QEMU
+   (`tests/test_api.sh` host 9/9, E2E : POST /run → run_id 1, POST /shard → sortie
+   identique au forward local).
 5. **E5 — Observabilité** : `/metrics` (runs, latence, incidents,
    poids appris, autolearn archivés) + charge continue en cron VM avec
    alerte de régression > 20 % (D3).
