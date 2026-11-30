@@ -138,6 +138,11 @@ Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
      et des commandes ; 2000 mutations x 4 drivers, **0 crash** (host + VM Hurd), rejets EINVAL propres.
    - orchestrator-translator `tests/fuzz.sh` + `fuzz_orc` : 300+ mutations de commandes JSON,
      0 crash, rejets `invalid` propres. `ITERS=100000` pour un soak long.
+   - **File d'attente busy** (debug E5/E6) : un run soumis pendant un run actif n'est plus
+     rejeté `{"busy": true}` — il est persisté dans `/db` et enfilé (FIFO bornée, 16),
+     démarré à la fin du run courant ; réponse `{"state": "queued", "position": N}`.
+     Vérifié host (test_shard) et VM via `POST /run` ×3 → submitted/queued/queued,
+     `gnuai_runs_total 3`, `gnuai_runs_rejected_busy_total 0`.
    - Reprise sur crash : chaque run est persisté dans `/db` à la soumission (A3) et `replay`
      le rejoue après redémarrage du translator (couvert par test_pg.sh contre PostgreSQL).
 7. **E7 — Documentation vivante** : BENCHMARKS.md régénéré à chaque
