@@ -48,6 +48,13 @@ propres sur les cœurs C). Charge Hurd (32 /llm) : latence run 0,51 s
 forward dense 75,9 µs · forward 10^12 sparsique 200 ms · run 32
 instances ~1 s (32/32 OK) · `make check` : 3/3, 4/4, 5/5, 6/6 (hôte+VM).
 
+## Feuille de route long terme
+
+- **Feuille de route Vsora / data center** : `docs/feuille-de-route-vsora-datacenter.md`
+  (cible « LLM moderne souverain sur puces Vsora AD1028 », phases 0–9,
+  jalons V0.2 → V1.0, boucles d'auto-entraînement et d'auto-upgrade).
+  Datasheet Vsora : emplacement réservé `docs/vsora/README.md`.
+
 ## Prochaines phases (feuille de route E, post-0.1.2)
 
 E1 CI verte Linux+Hurd ✅ · E2 vrai entraînement (rétropropagation, `.nn` v5, spec détaillée dans `prochaines-phases.md`) ·
