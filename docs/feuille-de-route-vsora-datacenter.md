@@ -42,6 +42,9 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 - **Prudence** : ce sont des chiffres communiqués par le fabricant. La
   phase 0.3 consiste à les mesurer réellement (tokens/s, p95, conso/W)
   sur silicium vs émulateur, avant tout engagement d'architecture.
+- **Datasheet officielle** : demande en cours auprès de VSORA ; à déposer
+  dans `docs/vsora/` à réception (voir `docs/vsora/README.md` pour la
+  provenance et les conditions de licence).
 - **Conséquence de conception** : Vsora vise l'**inférence** ; le
   préentraînement massif reste sur cluster externe (GPU ou ferme dédiée),
   la pile Hurd/Vsora sert le **serving**, l'orchestration et les boucles
