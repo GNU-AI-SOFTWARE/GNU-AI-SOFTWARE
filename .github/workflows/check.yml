@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Unified Linux CI for the whole GNU AI stack: checks out the five
+# translator repositories side by side, builds them and runs the
+# benchmark harness benchmarks/unit-tests.sh (every `make check`).
+# The real-Hurd runs stay in each translator's own hurd.yml workflow.
+
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: GNU-AI-SOFTWARE
+
+      - name: Check out the five translators
+        uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/data-base-translator
+          path: data-base-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/httpfs-translator
+          path: httpfs-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/neuron-translator
+          path: neuron-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/orchestrator-translator
+          path: orchestrator-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/inference-translator
+          path: inference-translator
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y build-essential autoconf automake libtool libpq-dev
+
+      - name: Configure and build the five translators
+        run: |
+          for d in data-base-translator httpfs-translator neuron-translator \
+                   orchestrator-translator inference-translator; do
+            (cd "$d" && ./autogen.sh >/dev/null 2>&1 || autoreconf -fi)
+            (cd "$d" && ./configure >/dev/null && make -j2 >/dev/null)
+          done
+
+      - name: Unit tests + benchmark harness (all translators)
+        run: sh GNU-AI-SOFTWARE/benchmarks/unit-tests.sh
+
+      - name: Neuron micro-benchmark
+        run: |
+          cd neuron-translator
+          gcc -std=c23 -D_GNU_SOURCE -O2 -I include -o /tmp/neuron-microbench \
+            ../GNU-AI-SOFTWARE/benchmarks/neuron-microbench.c \
+            src/neuron.c src/commands.c -lm
+          /tmp/neuron-microbench
+
+  hurd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: GNU-AI-SOFTWARE
+
+      - name: Check out the five translators
+        uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/data-base-translator
+          path: data-base-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/httpfs-translator
+          path: httpfs-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/neuron-translator
+          path: neuron-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/orchestrator-translator
+          path: orchestrator-translator
+      - uses: actions/checkout@v4
+        with:
+          repository: GNU-AI-SOFTWARE/inference-translator
+          path: inference-translator
+
+      - name: Install QEMU
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 e2fsprogs python3
+
+      - name: Cache the Debian GNU/Hurd image
+        uses: actions/cache@v4
+        with:
+          path: image
+          key: hurd-image-20260314
+
+      - name: Download the image
+        env:
+          HURD_IMAGE: debian-hurd-amd64-20260314.img
+          HURD_URL: https://cdimage.debian.org/cdimage/ports/latest/hurd-amd64/debian-hurd-amd64-20260314.img.tar.xz
+        run: |
+          mkdir -p image
+          if [ ! -f "image/$HURD_IMAGE" ]; then
+            curl -L --retry 3 -o image/hurd.img.tar.xz "$HURD_URL"
+            tar -C image -xJf image/hurd.img.tar.xz
+            rm -f image/hurd.img.tar.xz
+          fi
+
+      - name: Fetch the VM driver
+        run: git clone --depth 1 https://github.com/gnu-ai/mistral-vm-debian-hurd
+
+      - name: Guest script — build all, unit tests, load test
+        run: |
+          cat > guest-all.sh <<'EOS'
+          #!/bin/sh
+          set -e
+          cd /root
+          for d in data-base-translator httpfs-translator neuron-translator orchestrator-translator inference-translator GNU-AI-SOFTWARE; do
+            mkdir -p src/$d
+            tar -C /root -xzf /root/$d.tar.gz 2>/dev/null || true
+          done
+          # fetch trees served over HTTP by the runner
+          for d in data-base-translator httpfs-translator neuron-translator orchestrator-translator inference-translator GNU-AI-SOFTWARE; do
+            curl -s -o /root/$d.tar.gz http://10.0.2.2:8000/$d.tar.gz
+            mkdir -p /root/src/$d && tar -C /root/src/$d --strip-components=1 -xzf /root/$d.tar.gz
+          done
+          for d in data-base-translator httpfs-translator neuron-translator orchestrator-translator inference-translator; do
+            (cd /root/src/$d && ./configure >/dev/null && make -j2 >/dev/null)
+          done
+          sh /root/src/GNU-AI-SOFTWARE/benchmarks/unit-tests.sh
+          # mount the stack and run the load test
+          pg_ctlcluster 19 main start 2>/dev/null || service postgresql start || true
+          settrans -a /db /root/src/data-base-translator/src/db-translator --conninfo "dbname=gnuai" 2>/dev/null || true
+          for n in $(seq 1 32); do
+            rm -f /llm$n; touch /llm$n
+            settrans -a /llm$n /root/src/neuron-translator/src/sigmoid-neuron-translator 2>/dev/null || true
+          done
+          rm -f /orchestrate; touch /orchestrate
+          settrans -a /orchestrate /root/src/orchestrator-translator/src/orchestrator-translator --storage db:/db --instances node:/llm --neuron /root/src/neuron-translator/src/sigmoid-neuron-translator 2>/dev/null || true
+          sleep 3
+          sh /root/src/GNU-AI-SOFTWARE/benchmarks/loadtest-hurd.sh
+          EOS
+          chmod +x guest-all.sh
+          for d in data-base-translator httpfs-translator neuron-translator orchestrator-translator inference-translator GNU-AI-SOFTWARE; do
+            tar --exclude=.git -czf $d.tar.gz $d
+          done
+          nohup python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 1
+
+      - name: Run on real GNU/Hurd (QEMU)
+        run: python3 mistral-vm-debian-hurd/hurd_vm.py "image/debian-hurd-amd64-20260314.img" guest-all.sh
+
+      - name: Upload the serial log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hurd-all-serial
+          path: mistral-vm-debian-hurd/serial.log
+          if-no-files-found: ignore

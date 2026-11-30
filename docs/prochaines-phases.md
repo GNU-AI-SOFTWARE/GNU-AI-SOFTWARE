@@ -81,7 +81,7 @@
 
 Ordre conseillé, chaque phase a un critère d'acceptation mesurable :
 
-1. **E1 — CI verte multi-plateforme** (base de tout le reste)
+1. **E1 — CI verte multi-plateforme** ✅ livrée (`.github/workflows/check.yml` : job Linux 5 translators + `unit-tests.sh` + micro-bench, job Hurd QEMU + `loadtest-hurd.sh`)
    GitHub Actions : build + `benchmarks/unit-tests.sh` (26 tests) sur Linux,
    job QEMU Hurd pour les mêmes tests + `loadtest-hurd.sh` avec seuils
    (latence run-32 < 2 s, débit > 60 runs/min). Badge sur `main`.
