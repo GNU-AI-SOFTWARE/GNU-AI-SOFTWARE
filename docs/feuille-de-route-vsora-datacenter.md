@@ -106,7 +106,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 |---|---|---|
 | 4.1 Placement multi-nœuds ✅ livré (2026-11-30, mesuré sur VM Hurd) | `--nodes N --fleet M` sur `/orchestrate`, placement round-robin `node = i % nodes`, statut JSON : `nodes`, `node` par instance, tableau `placement` final | run 32 instances réparti sur 4 nœuds : `placement: [8,8,8,8]`, 32/32 OK (e2e VM `test_multinode_e2e.sh`) |
 | 4.2 File d'attente ✅ livré (2026-11-30, mesuré sur VM Hurd) | `priority` dans le descripteur, commandes `queue`/`cancel`, `queue_len` dans le statut, recovery au mount (`orc_engine_recover`) : run sans `run_instances` rejoué, `cancelled` ignoré | kill mid-run → run repris/rejoué, aucun trou (e2e VM `test_queue_e2e.sh` + `test_engine` 98 checks) |
-| 4.3 Autoscaling | monte/démonte des `/llmN` selon la charge (métriques E5) | scale 4→32 en < 30 s, retour à 4 en cas de baisse |
+| 4.3 Autoscaling ✅ livré (2026-11-30, mesuré sur VM Hurd) | `scale`/`autoscale` sur `/orchestrate`, `online` dans le statut, jauges `gnuai_fleet_*` (E5), scale-up au submit + scale-down idle | scale 4→32 en < 30 s (mesuré ~1 s), retour à 4 après idle (e2e VM `test_autoscale_e2e.sh`) |
 | 4.4 Canary de modèles | déploiement d'une nouvelle version de modèle sur 1/N, promotion si score meilleur | rollback auto si régression > seuil (score A4) |
 | 4.5 World-agent v3 | `agent` avec `fleet`, `web_get`, `node_write` sandboxé, budget de calcul | tests host + émulateur + silicium |
 
