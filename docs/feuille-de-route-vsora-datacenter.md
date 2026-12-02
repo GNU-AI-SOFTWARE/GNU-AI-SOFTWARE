@@ -108,7 +108,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 | 4.2 File d'attente ✅ livré (2026-11-30, mesuré sur VM Hurd) | `priority` dans le descripteur, commandes `queue`/`cancel`, `queue_len` dans le statut, recovery au mount (`orc_engine_recover`) : run sans `run_instances` rejoué, `cancelled` ignoré | kill mid-run → run repris/rejoué, aucun trou (e2e VM `test_queue_e2e.sh` + `test_engine` 98 checks) |
 | 4.3 Autoscaling ✅ livré (2026-11-30, mesuré sur VM Hurd) | `scale`/`autoscale` sur `/orchestrate`, `online` dans le statut, jauges `gnuai_fleet_*` (E5), scale-up au submit + scale-down idle | scale 4→32 en < 30 s (mesuré ~1 s), retour à 4 après idle (e2e VM `test_autoscale_e2e.sh`) |
 | 4.4 Canary de modèles ✅ livré (2026-12-02, mesuré sur VM Hurd) | commande `canary` (baseline flotte + sonde 1/N, score 1-max\|diff\|, promote/rollback, incidents `canary-promote`/`canary-rollback`) | rollback auto si régression > seuil (e2e VM `test_canary_e2e.sh` : promote à score 1.0, rollback à 0.977 > seuil 0.01) |
-| 4.5 World-agent v3 | `agent` avec `fleet`, `web_get`, `node_write` sandboxé, budget de calcul | tests host + émulateur + silicium |
+| 4.5 World-agent v3 ✅ livré (2026-12-02, mesuré sur VM Hurd) | `agent` avec `fleet` (vote majorité), `web_get` (http:// via /web), `node_write` sandboxé (`/tmp/gnuai-agent/`), **budget de calcul** en octets (défaut 1 MiB, plafond 64 MiB, `state: budget_exceeded`, métrique `gnuai_agent_budget_exceeded_total`) | tests host (`make check` 10/10, `test_agent.sh` budget 200 → exceeded / 65536 → done) + VM QEMU (`test_agent_e2e.sh` OK, 7/7 e2e) ; silicium Vsora : en attente du chip |
 
 ## Phase 5 — `inference-translator` : interface opérateur
 
