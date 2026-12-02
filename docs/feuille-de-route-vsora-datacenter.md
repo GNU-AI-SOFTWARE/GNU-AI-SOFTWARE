@@ -115,7 +115,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 | Sous-phase | Livrables | Acceptation |
 |---|---|---|
 | 5.1 CLI data center ✅ livré (2026-12-02, mesuré sur VM Hurd) | `/reply` (existant), **`/conversation [rounds]`** nouveau (soumet `{"command":"conversation"}` à /orchestrate en O_APPEND, affiche run_id + archive `conversation://run-N`), **`/stats`** enrichi d'un bloc **DC** (run, état, nœuds, flotte online, file lus depuis /orchestrate) | host `make check` 9/9 (dont `test_dc_cli.sh` en --batch) + VM QEMU `test_dc_cli.sh` OK contre le vrai /orchestrate |
-| 5.2 Feedback | `/good` `/bad` + ingestion idempotente dans `feedback` | doublons = 0 au second passage |
+| 5.2 Feedback ✅ livré (2026-12-02, mesuré sur VM Hurd) | `/good` `/bad` (B4) + **ingestion idempotente** dans `feedback` : lookup `(prompt, response)` avant INSERT dans data-base-translator (schéma gelé inchangé), réponse `{"duplicate": id}` avec l'id existant | doublons = 0 au second passage : `test_pg.sh` (cluster PG jetable hôte) + VM (`test_dc_cli.sh` : 2× `/good` → 1 ligne dans /db) |
 | 5.3 API | `gnuai-api` (E4) : `POST /run /conversation /feedback /train /upgrade`, `GET /metrics /health` | E2E : curl → JSON, 404 propre, métriques cohérentes avec `/db` |
 
 ## Phase 6 — Image nœud data center (`mistral-vm-debian-hurd` → `vsora-node`)
