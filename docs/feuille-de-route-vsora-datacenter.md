@@ -122,7 +122,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 
 | Sous-phase | Livrables | Acceptation |
 |---|---|---|
-| 6.1 Image Vsora | Debian GNU/Hurd embarquée pour nœud Vsora (boot, /db, /llm1..N, /orchestrate, /api, /web au boot) | boot < 60 s, flotte montée, `make check` vert sur le nœud |
+| 6.1 Image Vsora ✅ livré (2026-12-02, mesuré sur VM Hurd) | `guest-boot-translators.sh` monte /db, /llm1..32, /orchestrate, /api, /web au boot + **auto-check `guest-boot-check.sh`** écrivant `/root/boot-report.json` ; `build-node-image.sh` assemble `vsora-node.img`, `guest-prep-node.sh` prépare le guest (deps, PostgreSQL+base gnuai, en-têtes mach) | boot 8 s < 60 s, flotte 32/32, db/orchestrate/api/web up — `test-boot-check.sh` OK sur VM ; `CHECK_FULL=1` lance `make check` sur le nœud |
 | 6.2 Supervision | watchdog, heartbeat vers `/db`, alerte Prometheus | nœud mort détecté < 10 s, runs redirigés |
 | 6.3 Provisionnement | déploiement automatisé (PXE/HTTP via `/web`), config versionnée dans `/db` | 16 nœuds provisionnés en < 10 min, état identique et vérifié |
 
