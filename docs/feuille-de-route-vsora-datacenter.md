@@ -124,7 +124,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 |---|---|---|
 | 6.1 Image Vsora ✅ livré (2026-12-02, mesuré sur VM Hurd) | `guest-boot-translators.sh` monte /db, /llm1..32, /orchestrate, /api, /web au boot + **auto-check `guest-boot-check.sh`** écrivant `/root/boot-report.json` ; `build-node-image.sh` assemble `vsora-node.img`, `guest-prep-node.sh` prépare le guest (deps, PostgreSQL+base gnuai, en-têtes mach) | boot 8 s < 60 s, flotte 32/32, db/orchestrate/api/web up — `test-boot-check.sh` OK sur VM ; `CHECK_FULL=1` lance `make check` sur le nœud |
 | 6.2 Supervision ✅ livré (2026-12-02) | watchdog `guest-watchdog.sh` (poll 2 s, nœud mort = `settrans` OK/ESTALE) : incident `node-dead:<nœud>` journalisé dans `/db` (spool local de secours), remount idempotent via le boot (recovery 4.2 → runs redirigés), statut `/root/watchdog-status.json` ; gauge **`gnuai_heartbeat_timestamp`** dans `/metrics` (alerte Prometheus `time() - gnuai_heartbeat_timestamp > 10`) | VM : détection < 1 s prouvée (`test-watchdog.sh`) ; instance QEMU courante instable (translators tués sous charge) — à investiguer |
-| 6.3 Provisionnement | déploiement automatisé (PXE/HTTP via `/web`), config versionnée dans `/db` | 16 nœuds provisionnés en < 10 min, état identique et vérifié |
+| 6.3 Provisionnement ✅ livré (2026-12-02, mesuré sur VM Hurd) | `node-config.sh` : config nœud versionnée dans `/db` (table `models`, `vsora-node-config`, version max+1) ; `provision-node.sh` : déploiement HTTP (payload + `.sha256` vérifié, unpack, row `provision://<id>` dans `ingest_jobs`) | VM `test-provision.sh` OK : **16 nœuds en 5 s < 10 min**, payload identique (sha256), 16 rows dans /db, config relisible |
 
 ## Phase 7 — Auto-entraînement (boucle fermée modèle)
 
