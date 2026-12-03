@@ -130,7 +130,7 @@ prompt → /inference → /orchestrate → /llm1..N (Vsora AD1028) → /db (Post
 
 | Sous-phase | Livrables | Acceptation |
 |---|---|---|
-| 7.1 Collecte continue | autolearn (seuil de confiance) + `/good /bad` + `conversation://` + crawl ciblé `/web` → `training_data` | `autolearn://run-N` archivés, dédup SHA-256 |
+| 7.1 Collecte continue ✅ livré (2026-12-02) | autolearn à seuil de confiance (existant, `autolearn://run-N` dans `training_data`), `/good` `/bad` → `feedback` (5.2), `conversation://run-N` archivé, fetch `/web` → `training_data` avec checksum | hôte : `test_engine` sections 13–16 (archive + **dédup SHA-256** + seuil) ; VM : `test_autolearn_e2e.sh` — autolearn:// archivé et dédup vérifiés contre le vrai /db PostgreSQL |
 | 7.2 Curation auto | filtres qualité, dédup sémantique, équilibrage des sources | jeu d'entraînement reproductible (hash du dataset) |
 | 7.3 Entraînement incrémental | trainer (SGD/momentum puis AdamW) sur le cluster, émet `.llm` v2, archive dans `models` (version = max+1) | loss en baisse monotone sur jeu fixe de 100 paires |
 | 7.4 Évaluation auto | perplexité held-out + mini-benchmark QA + score A4 en prod (shadow mode) | promotion uniquement si meilleur sur les 3 critères |
