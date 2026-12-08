@@ -99,8 +99,13 @@ fi
 bench() {  # bench <dir> -> seconds (float), via date (dash has no time)
     ( cd "$1" && t0=$(date +%s%N) && sh -c "$BENCH_CMD" && t1=$(date +%s%N)         && awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.6f", (b - a) / 1e9 }' )
 }
-T_OLD=$(bench "$NODE")
-T_NEW=$(bench "$STAGE")
+# min of 3 runs each: robust to scheduler noise (esp. under QEMU)
+T_OLD=$(bench "$NODE"); for _ in 1 2; do
+    t=$(bench "$NODE"); T_OLD=$(awk -v a="$T_OLD" -v b="$t" 'BEGIN { print (b < a) ? b : a }')
+done
+T_NEW=$(bench "$STAGE"); for _ in 1 2; do
+    t=$(bench "$STAGE"); T_NEW=$(awk -v a="$T_NEW" -v b="$t" 'BEGIN { print (b < a) ? b : a }')
+done
 say "bench: baseline=${T_OLD}s canary=${T_NEW}s"
 REJ=$(awk -v a="$T_OLD" -v b="$T_NEW" 'BEGIN { if (a <= 0) a = 0.0001; r = (b - a) / a; print (r > 0.20) ? 1 : 0 }')
 if [ "$REJ" = "1" ]; then
