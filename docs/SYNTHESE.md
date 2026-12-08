@@ -1,4 +1,4 @@
-# GNU AI — synthèse (2026-11-30, version 0.1.2, post-0.1.2 : world-agent + v5 + sécurité)
+# GNU AI — synthèse (2026-12-03, version 0.1.2, phases 7 + 8 livrées : boucle fermée modèle + auto-upgrade)
 
 Pile de translators GNU/Hurd qui fait tourner un « LLM » sigmoïde :
 un orchestrateur répartit les tâches sur des neurones montés en
@@ -17,11 +17,30 @@ prompt → /inference → /orchestrate → /llm1..32 (neurones) → /db (Postgre
 | Brique | Rôle | Contrat clé |
 |---|---|---|
 | `neuron-translator` | neurone sigmoïde, forward pass, modèles `.nn` | v2 dense, **v3 sparsique 10^12 params** |
-| `data-base-translator` | `/db` : persistance PostgreSQL | tables gelées : runs, run_instances, training_data, incidents, ingest_jobs, aggregator_state, feedback, models |
+| `data-base-translator` | `/db` : persistance PostgreSQL | tables gelées : runs, run_instances, training_data, incidents, ingest_jobs, aggregator_state, feedback, models, curated_datasets, eval_runs, fix_proposals (+ users/access_keys/auth_failures côté /inference) |
 | `orchestrator-translator` | `/orchestrate` : runs asynchrones multi-instances | status/result en fichiers, replay, watch, **autolearn** |
 | `inference-translator` | client CLI `/inference` | `/reply`, `/entrainement`, `/good /bad`, `/stats` (CPU/MEM/DISK/NET + flotte /llm) |
 
 ## Phases livrées
+
+### Boucles fermées récentes (2026-12-02 → 2026-12-03, voir feuille de route)
+
+- **Phase 7 — auto-entraînement** : 7.1 collecte (autolearn + feedback) ·
+  7.2 curation (`curate` → `curated_datasets` + hash reproductible) ·
+  7.3 entraînement incrémental (`train-from-db.py --curated/--init/--adamw`, `.nn` v5 archivé dans `models`) ·
+  7.4 évaluation shadow (`evaluate-model.py` : perplexité held-out + QA + A4 → `eval_runs`) ·
+  7.5 promotion canary + watchdog rollback < 60 s (`promote-model.py`).
+- **Phase 8 — auto-upgrade** : 8.1 releases signées vérifiées à l'ingestion
+  (`publish-release.sh` / `ingest-release.py`) · 8.2 canary nœud
+  (`deploy-canary.sh`, checks + bench sur le nœud) · 8.3 rollout flotte
+  nœud par nœud tracé (`promote-fleet.sh`) · 8.4 rollback auto < 60 s
+  (`rollback-fleet.sh`) · 8.5 propositions de fix de l'agent avec
+  **revue humaine obligatoire** + tests verts (`agent-propose.py`,
+  `review-proposal.sh`, `merge-proposal.sh`, table `fix_proposals`).
+- **Tests** : `make check` inference-translator **19/19 hôte, 0 skip** ;
+  e2e rejouables hôte (PG jetable) et VM Hurd (`GNUAI_VM_TEST=1`).
+
+### Historiques (2026-11-30)
 
 - **World-agent** (orchestrator) : `{"command": "agent"}` v1 + v2 (`fleet`
   vote sur /llm1..N, `web_get` via /web, `node_write` sandboxé

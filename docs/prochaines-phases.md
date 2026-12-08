@@ -194,3 +194,24 @@ les runs confiants → `--from-feedback` ré-ingère → modèle versionné
 (B4) ; les 32 instances conversent (`conversation`) et tout est stocké
 dans `/db`. Prochaine marche la plus utile : **E1** (CI verte), puis
 **E2** (vrai entraînement).
+
+---
+
+## Compte rendu — mise à jour 2026-12-03 (phases 7 et 8 livrées)
+
+La feuille de route Vsora (`feuille-de-route-vsora-datacenter.md`) est
+la source de vérité à jour ; ce fichier reste l'historique. État courant :
+
+| Phase | État | Preuve |
+|---|---|---|
+| 7.1–7.5 auto-entraînement | ✅ | `test_autolearn_e2e` (VM), `test_curate_e2e` (VM), `test_train(_e2e)`, `test_eval(_e2e)`, `test_promote(_e2e)` — hôte 19/19 make check inference, 0 skip |
+| 8.1 releases signées | ✅ | `test_release.sh` : checksum + signature vérifiés à l'ingestion, tampered rejeté (rc=4) |
+| 8.2 canary nœud | ✅ | `test_deploy_canary.sh` : checks+fuzz+security sur le nœud, bench > 20 % rejette |
+| 8.3 rollout flotte | ✅ | `test_promote_fleet.sh` : 3/3 nœuds, étapes tracées dans `/db` |
+| 8.4 rollback auto | ✅ | `test_rollback_fleet.sh` : rollback < 60 s, nœuds restaurés |
+| 8.5 auto-amélioration | ✅ | `test_proposals.sh` : aucune fusion sans revue humaine + tests verts |
+
+**Reste** : phase 9 (data center souverain) — 9.2 multi-tenant, 9.3
+chiffrement, 9.4 métriques/alerting, 9.5 build reproductible sont
+codables ; 9.1 (réseau 400 GbE) et phase 0 (silicium Vsora) bloqués
+sans le chip.
