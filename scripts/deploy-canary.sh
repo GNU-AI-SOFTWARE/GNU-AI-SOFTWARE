@@ -23,6 +23,19 @@
 # Exit codes: 0 = canary-ok, 4 = rejected (verification/check/bench),
 # 1 = usage error.
 set -u
+#
+# ---------------------------------------------------------------------
+#  NOTE DU DÉVELOPPEUR (style Delannoy)
+# ---------------------------------------------------------------------
+#  Rôle de ce script : déployer une release sur UN nœud en canary :
+#  1. ingest vérifié (sha256 + signature) ;
+#  2. re-hash de l'artefact juste avant le tar (anti-TOCTOU : le fichier
+#     a pu être échangé entre la vérification et l'extraction) ;
+#  3. unpack dans <nœud>/.canary/... ;
+#  4. suite de tests du canary (make check + fuzz + sécurité), 0 crash ;
+#  5. décision promote/rollback journalisée dans /db.
+# ---------------------------------------------------------------------
+set -u
 REPO=""; VERSION=""; DIR=""; NODE=""; DB=gnuai; RELVER=""
 CHECK_CMD="make check"; BENCH_CMD=""
 while [ $# -gt 0 ]; do
