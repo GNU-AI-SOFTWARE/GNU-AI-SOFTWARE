@@ -1,4 +1,4 @@
-# GNU AI — synthèse (2026-12-03, version 0.1.2, phases 7 + 8 livrées : boucle fermée modèle + auto-upgrade)
+# GNU AI — synthèse (2026-12-08, version 0.1.2, phases 7 + 8 livrées + tests e2e host)
 
 Pile de translators GNU/Hurd qui fait tourner un « LLM » sigmoïde :
 un orchestrateur répartit les tâches sur des neurones montés en
@@ -22,6 +22,26 @@ prompt → /inference → /orchestrate → /llm1..32 (neurones) → /db (Postgre
 | `inference-translator` | client CLI `/inference` | `/reply`, `/entrainement`, `/good /bad`, `/stats` (CPU/MEM/DISK/NET + flotte /llm) |
 
 ## Phases livrées
+
+### Tests e2e exécutables partout + robustesse (2026-12-08)
+
+- **Plus de SKIP hors VM** : les 10 tests e2e (8 orchestrator, `curate`,
+  `test_api_e2e`) tournent aussi sur un host Linux grâce à
+  `orchestrator-translator/tests/e2e-env.sh`, qui émule les nœuds Hurd
+  (`/orchestrate`, `/db`, `/llm1..32`) par paires de fichiers `.in`/`.out`
+  pompées vers des moteurs stdio persistants, avec un PostgreSQL jetable
+  local. `gnuai.sh`, `llm-say.sh` et `gnuai-api` (via `.in`/`.out`) savent
+  utiliser cette émulation. Les assertions purement VM (montages
+  `settrans`, score canary strict, décodage LLM numérique) restent
+  gardées par `ON_VM=1`.
+- **Fix wedge /orchestrate** : timeout de 30 s (poll + `O_NONBLOCK`) sur
+  les I/O des nœuds `/llm<N>` (`instio.c`) — un neurone mort ne bloque
+  plus le thread de commandes indéfiniment (canary bloquait en lecture
+  infinie sous QEMU).
+- **Fix build Hurd** (httpfs) : déclaration de `processor_name_array_t`
+  avant tout header mach.
+- Bits `+x` restaurés sur les scripts shebang ; SPDX uniformisé
+  « Claire Marie Coralie Énée » sur les 7 dépôts.
 
 ### Boucles fermées récentes (2026-12-02 → 2026-12-03, voir feuille de route)
 
