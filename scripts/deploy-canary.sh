@@ -67,6 +67,16 @@ ART=$(ls "$DIR/$REPO-v$RELVER.tar.gz" 2>/dev/null | head -1)
 [ -n "$ART" ] || { say "artifact missing"; record 'canary-failed:no-artifact'; exit 4; }
 say "release $REPO v$RELVER verified (sha256 ok)"
 
+# anti-TOCTOU: the ingest verified the hash earlier; re-hash the exact
+# file we are about to unpack and refuse if it changed since
+EXPECT=$(printf '%s' "$ING" | sed -n 's/.*"sha256": "\([0-9a-f]*\)".*/\1/p')
+ACTUAL=$(sha256sum "$ART" 2>/dev/null | awk '{print $1}')
+if [ -z "$EXPECT" ] || [ "$ACTUAL" != "$EXPECT" ]; then
+    say "artifact changed since verification ($ACTUAL != $EXPECT)"
+    record 'canary-failed:artifact-changed'
+    exit 4
+fi
+
 # 2. unpack into the node staging dir
 STAGE="$NODE/.canary/$REPO-v$RELVER"
 rm -rf "$STAGE"; mkdir -p "$STAGE"
