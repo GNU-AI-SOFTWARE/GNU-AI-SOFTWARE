@@ -20,6 +20,11 @@ import os
 import subprocess
 import sys
 
+
+def q(s):
+    """SQL-quote a string literal."""
+    return str(s).replace("'", "''")
+
 TEMPLATES = {
     'crash': 'Fix crash reported by {n} incident(s): add a regression test '
              'reproducing the crash and guard the faulting path.',

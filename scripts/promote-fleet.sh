@@ -37,9 +37,14 @@ done
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 DEPLOY="$SCRIPT_DIR/deploy-canary.sh"
 
+
+sq() {  # SQL-quote a string literal
+    printf '%s' "$1" | sed "s/'/''/g"
+}
 say() { echo "# $*" >&2; }
 record() {  # record <status>
-    psql -d "$DB" -tA -c "insert into ingest_jobs (source_url, status, records_added) values ('release://$REPO/v$RELVER', '$1', 0)" >/dev/null 2>&1
+    _u=$(sq "release://$REPO/v$RELVER"); _s=$(sq "$1")
+    psql -d "$DB" -tA -c "insert into ingest_jobs (source_url, status, records_added) values ('$_u', '$_s', 0)" >/dev/null 2>&1
 }
 RELVER=${VERSION:-}
 T0=$(date +%s)

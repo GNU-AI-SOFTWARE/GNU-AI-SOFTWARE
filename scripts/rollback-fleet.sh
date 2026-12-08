@@ -41,9 +41,14 @@ done
 [ -n "$REPO" ] && [ -n "$NODES" ] || {
     echo "usage: rollback-fleet.sh --repo R [--version V] --nodes \"n1 ...\" --since EPOCH [--once|--watch] [--db D]" >&2; exit 1; }
 
+
+sq() {  # SQL-quote a string literal
+    printf '%s' "$1" | sed "s/'/''/g"
+}
 say() { echo "# $*" >&2; }
 record() {
-    psql -d "$DB" -tA -c "insert into ingest_jobs (source_url, status, records_added) values ('release://$REPO/v${VERSION:-unknown}', '$1', 0)" >/dev/null 2>&1
+    _u=$(sq "release://$REPO/v${VERSION:-unknown}"); _s=$(sq "$1")
+    psql -d "$DB" -tA -c "insert into ingest_jobs (source_url, status, records_added) values ('$_u', '$_s', 0)" >/dev/null 2>&1
 }
 TRIGGERS='crash|timeout|restart|regression|error|canary-rollback'
 
