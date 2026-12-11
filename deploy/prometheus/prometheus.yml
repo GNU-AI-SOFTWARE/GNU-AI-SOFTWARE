@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+#
+# Phase 9.4 — Prometheus scrape configuration for the GNU AI data center.
+#
+# Targets:
+#   - gnuai-api /metrics on each node (port 8080 or 8443 with TLS)
+#   - orchestrator /orchestrate metrics command
+#
+# For the Vsora data center, each node exports its own /metrics endpoint.
+
+scrape_configs:
+  # GNU AI API nodes (gnuai-api --port 8080, or 8443 with TLS)
+  - job_name: gnuai-api
+    scrape_interval: 10s
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 'node1:8080'
+          - 'node2:8080'
+          - 'node3:8080'
+          - 'node4:8080'
+        labels:
+          cluster: 'vsora-dc1'
+          env: 'production'
+
+  # HTTPS variant (when gnuai-api runs with --tls on port 8443)
+  - job_name: gnuai-api-tls
+    scrape_interval: 10s
+    metrics_path: /metrics
+    scheme: https
+    tls_config:
+      insecure_skip_verify: false  # set to true only for self-signed dev certs
+      ca_file: /etc/prometheus/certs/ca.crt
+    static_configs:
+      - targets:
+          - 'node1:8443'
+          - 'node2:8443'
+        labels:
+          cluster: 'vsora-dc1'
+          env: 'production'
+
+  # Local development (single node on localhost)
+  - job_name: gnuai-local
+    scrape_interval: 5s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['127.0.0.1:18080']
+        labels:
+          cluster: 'local'
+          env: 'dev'
+
+# Alerting: rules defined in alerting-rules.yml
+rule_files:
+  - 'alerting-rules.yml'
+
+# Alertmanager (optional): where to send alerts
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']

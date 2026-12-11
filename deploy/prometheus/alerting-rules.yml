@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+#
+# Phase 9.4 — Prometheus alerting rules for the GNU AI data center.
+#
+# Alerts fire on:
+#   - Node death (heartbeat stale > 10s)
+#   - Performance regression > 20% (tokens/s drop)
+#   - High temperature (> 85°C)
+#   - Power budget exceeded
+#   - Queue buildup
+#   - Incident rate spike
+
+alerting_rules.yml:
+
+groups:
+  - name: gnuai-node-health
+    interval: 10s
+    rules:
+      # Node is dead: no heartbeat for more than 10 seconds
+      - alert: GnuaiNodeDown
+        expr: time() - gnuai_heartbeat_timestamp > 10
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "GNU AI node {{ $labels.instance }} is down (no heartbeat > 10s)"
+          description: "The orchestrator at {{ $labels.instance }} has not sent a heartbeat for more than 10 seconds. Check the watchdog and node status."
+
+      # Temperature too high
+      - alert: GnuaiNodeOverheating
+        expr: gnuai_node_temperature_celsius > 85
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} overheating ({{ $value }}°C)"
+          description: "Temperature is above 85°C. Consider throttling or checking cooling."
+
+      # Power budget exceeded (> 400W for Vsora Jotunn8)
+      - alert: GnuaiNodePowerHigh
+        expr: gnuai_node_power_watts > 400
+        for: 60s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} power draw high ({{ $value }}W)"
+          description: "Power consumption exceeds 400W. Check for runaway workloads."
+
+  - name: gnuai-performance
+    interval: 30s
+    rules:
+      # Performance regression: tokens/s dropped more than 20% vs 1h ago
+      - alert: GnuaiPerfRegression
+        expr: |
+          (gnuai_node_tokens_per_second < 0.8 * avg_over_time(gnuai_node_tokens_per_second[1h]))
+          and avg_over_time(gnuai_node_tokens_per_second[1h]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Performance regression on {{ $labels.instance }}: tokens/s dropped > 20%"
+          description: "Current tokens/s ({{ $value }}) is more than 20% below the 1h average. Possible cause: model regression, hardware throttling, or network issue."
+
+      # Queue buildup: runs waiting too long
+      - alert: GnuaiQueueBacklog
+        expr: gnuai_queue_len > 8
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Queue backlog on {{ $labels.instance }}: {{ $value }} runs waiting"
+          description: "More than 8 runs are queued. Consider scaling up the fleet (autoscale) or investigating slow instances."
+
+  - name: gnuai-reliability
+    interval: 1m
+    rules:
+      # Incident rate spike: more than 5 incidents in 5 minutes
+      - alert: GnuaiIncidentSpike
+        expr: increase(gnuai_incidents_total[5m]) > 5
+        labels:
+          severity: critical
+        annotations:
+          summary: "Incident spike on {{ $labels.instance }}: {{ $value }} incidents in 5m"
+          description: "More than 5 incidents in 5 minutes. Check /db/incidents for crash/timeout patterns and consider rollback."
+
+      # Canary rollback happened
+      - alert: GnuaiCanaryRollback
+        expr: increase(gnuai_canary_rolled_back_total[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Canary rolled back on {{ $labels.instance }}"
+          description: "A model canary was rolled back due to regression. Check eval_runs and incidents in /db."
+
+      # Fleet is empty (no instances online)
+      - alert: GnuaiFleetEmpty
+        expr: gnuai_fleet_online == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Fleet is empty on {{ $labels.instance }}"
+          description: "No instances are online. The autoscaler may have scaled down to zero, or all instances crashed."

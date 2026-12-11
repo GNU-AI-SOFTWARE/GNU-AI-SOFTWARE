@@ -1,0 +1,57 @@
+{
+  "dashboard": {
+    "title": "GNU AI Data Center — Phase 9.4",
+    "tags": ["gnuai", "vsora", "datacenter"],
+    "timezone": "UTC",
+    "panels": [
+      {
+        "title": "Tokens per Second (per node)",
+        "type": "graph",
+        "targets": [{ "expr": "gnuai_node_tokens_per_second" }],
+        "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Power Consumption (W)",
+        "type": "graph",
+        "targets": [{ "expr": "gnuai_node_power_watts" }],
+        "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Temperature (°C)",
+        "type": "graph",
+        "targets": [{ "expr": "gnuai_node_temperature_celsius" }],
+        "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Fleet Online",
+        "type": "gauge",
+        "targets": [{ "expr": "gnuai_fleet_online" }],
+        "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Runs Total",
+        "type": "graph",
+        "targets": [{ "expr": "rate(gnuai_runs_total[5m])" }],
+        "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Queue Length",
+        "type": "gauge",
+        "targets": [{ "expr": "gnuai_queue_len" }],
+        "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Incidents (rate)",
+        "type": "graph",
+        "targets": [{ "expr": "rate(gnuai_incidents_total[5m])" }],
+        "gridPos": { "x": 0, "y": 24, "w": 12, "h": 8 }
+      },
+      {
+        "title": "Heartbeat Age (seconds)",
+        "type": "graph",
+        "targets": [{ "expr": "time() - gnuai_heartbeat_timestamp" }],
+        "gridPos": { "x": 12, "y": 24, "w": 12, "h": 8 }
+      }
+    ]
+  }
+}
