@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+-->
+
 # Prochaines phases — GNU AI (après A1b/A3/B3/A4/B4 + phase 4 neurone + autolearn)
 
 > **État au 2026-11-30** : pile complète livrée et sur `main` —

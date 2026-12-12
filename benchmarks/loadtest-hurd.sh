@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+
 #!/bin/sh
 # loadtest-hurd.sh — load benchmark of the full stack, meant to run
 # INSIDE the Debian GNU/Hurd VM with /db, /llm1..32 and /orchestrate

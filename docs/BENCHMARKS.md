@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+-->
+
 # Benchmarks et tests de charge — GNU AI (0.1.2)
 
 Harnais dans `GNU-AI-SOFTWARE/benchmarks/` :

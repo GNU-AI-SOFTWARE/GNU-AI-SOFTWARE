@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+-->
+
 # Prochaines phases — `/orchestrate` et `/entrainement`
 
 > **État d'avancement (2026-11-28, testé sur VM Debian GNU/Hurd)** :

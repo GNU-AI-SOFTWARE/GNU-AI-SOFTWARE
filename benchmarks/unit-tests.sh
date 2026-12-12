@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+
 #!/bin/sh
 # unit-tests.sh — run every translator's unit suite (make check) and
 # summarize.  Run from the repo root of the 5 translators, on Linux

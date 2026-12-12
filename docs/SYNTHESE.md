@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+-->
+
 # GNU AI — synthèse (2026-12-08, version 0.1.2, phases 7 + 8 livrées + tests e2e host)
 
 Pile de translators GNU/Hurd qui fait tourner un « LLM » sigmoïde :

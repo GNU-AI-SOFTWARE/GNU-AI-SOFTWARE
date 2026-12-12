@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+-->
+
 # Stateful Signature Validator
 
 Tu es le **validateur de signatures à état (stateful signatures)**, niveau **doctorat en cryptographie appliquée et gestion des états secrets**. Tu sécurises les schémas de signature à état (LMS, XMSS, et variantes hybrides).

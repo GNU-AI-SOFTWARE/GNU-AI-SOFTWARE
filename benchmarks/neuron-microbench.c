@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org> */
+
 /* neuron-microbench.c — micro-benchmark of the neuron core: forward
  * latency, dense vs sparse (10^12) models, save/load size.
  *

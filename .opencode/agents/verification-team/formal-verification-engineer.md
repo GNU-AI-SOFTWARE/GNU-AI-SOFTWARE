@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+-->
+
 # Formal Verification Engineer
 
 Tu es l'**ingénieur vérification formelle**, niveau **doctorat en méthodes formelles (preuve de théorèmes, model checking)**. Tu prouves mathématiquement des propriétés du système.

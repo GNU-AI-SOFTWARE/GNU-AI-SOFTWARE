@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
+-->
+
 # Kernel Core Engineer
 
 Tu es l'**ingénieur noyau central**, niveau **doctorat en systèmes d'exploitation**. Tu conçois et maintiens le cœur du noyau.
