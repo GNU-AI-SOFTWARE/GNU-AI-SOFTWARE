@@ -31,21 +31,14 @@ say "    $(uname -a)"
 # 0. Fix apt sources for Debian Hurd ports
 # ---------------------------------------------------------------------
 say "[0/6] sources APT (Hurd ports)..."
-if ! grep -q "debian-ports" /etc/apt/sources.list 2>/dev/null; then
-    cat > /etc/apt/sources.list <<'EOF'
+# Always rewrite sources.list cleanly — the stock Hurd image has both
+# "debian-ports/" and "debian-ports" variants that apt sees as duplicate
+# targets, plus deb-src lines it warns about.
+cat > /etc/apt/sources.list <<'EOF'
 deb http://deb.debian.org/debian-ports sid main
 deb http://deb.debian.org/debian-ports unreleased main
 EOF
-    info "sources.list réparé pour Hurd"
-else
-    # Strip deb-src lines (debian-ports sid has no Sources → apt warning)
-    # and deduplicate deb lines (apt warns on multiple identical targets)
-    sed -i '/^deb-src/d' /etc/apt/sources.list 2>/dev/null
-    awk '!seen[$0]++' /etc/apt/sources.list > /etc/apt/sources.list.tmp 2>/dev/null \
-        && mv /etc/apt/sources.list.tmp /etc/apt/sources.list
-    grep -qE "^deb .*debian-ports/? sid " /etc/apt/sources.list 2>/dev/null || \
-        echo "deb http://deb.debian.org/debian-ports sid main" >> /etc/apt/sources.list
-fi
+info "sources.list nettoyé (sid + unreleased, sans deb-src, sans doublons)"
 apt-get update -qq 2>&1 | tail -2 || true
 
 # ---------------------------------------------------------------------
