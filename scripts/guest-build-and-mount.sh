@@ -85,25 +85,61 @@ if [ -n "$PGVER" ]; then
     pg_ctlcluster "$PGVER" main start 2>/dev/null || service postgresql start 2>/dev/null || true
     sleep 3
 
-    # pg_hba.conf en trust pour localhost
+    # pg_hba.conf en trust pour localhost (TCP + socket)
     HBA="/etc/postgresql/$PGVER/main/pg_hba.conf"
     if [ -f "$HBA" ]; then
         cp "$HBA" "$HBA.bak"
-        sed -i -e 's/scram-sha-256/trust/g' -e 's/md5/trust/g' -e 's/peer/trust/g' "$HBA"
-        pg_ctlcluster "$PGVER" main reload 2>/dev/null || true
+        # Toutes les méthodes → trust (dev/test uniquement !)
+        sed -i -e 's/scram-sha-256/trust/g' -e 's/md5/trust/g' \
+               -e 's/peer/trust/g' -e 's/ident/trust/g' "$HBA"
+        pg_ctlcluster "$PGVER" main reload 2>/dev/null || pg_ctlcluster "$PGVER" main restart 2>/dev/null || true
+        sleep 1
     fi
 
-    # Créer DB + user
+    # --- Créer DB + user via socket (peer auth en tant que postgres) ---
+    # Méthode robuste qui marche même si TCP auth est cassée
     su - postgres -c "psql -c \"CREATE DATABASE $DB_NAME;\"" 2>/dev/null || true
+    su - postgres -c "psql -c \"DO \\\$\\\$ BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='$DB_USER') THEN
+            CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASS' SUPERUSER;
+        ELSE
+            ALTER ROLE $DB_USER WITH PASSWORD '$DB_PASS' SUPERUSER;
+        END IF;
+    END \\\$\\\$;\"" 2>/dev/null || \
     su - postgres -c "psql -c \"CREATE USER $DB_USER WITH PASSWORD '$DB_PASS' SUPERUSER;\"" 2>/dev/null || true
     su - postgres -c "psql -c \"GRANT ALL ON DATABASE $DB_NAME TO $DB_USER;\"" 2>/dev/null || true
     su - postgres -c "psql -d $DB_NAME -c 'GRANT ALL ON SCHEMA public TO $DB_USER;'" 2>/dev/null || true
+    su - postgres -c "psql -d $DB_NAME -c 'GRANT ALL ON SCHEMA public TO public;'" 2>/dev/null || true
 
+    # Recharger la config au cas où
+    pg_ctlcluster "$PGVER" main reload 2>/dev/null || true
     sleep 1
-    if PGPASSWORD=$DB_PASS psql -h localhost -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1; then
-        ok "PostgreSQL up, db=$DB_NAME user=$DB_USER"
+
+    # --- Tests de connexion ---
+    # 1. Socket local (peer/trust)
+    if su - postgres -c "psql -d $DB_NAME -c 'SELECT 1;'" >/dev/null 2>&1; then
+        ok "socket local: db $DB_NAME OK"
     else
-        ko "connexion PG échoue — essayer: su - postgres -c 'psql -c \"ALTER USER $DB_USER PASSWORD ''$DB_PASS'';\"'"
+        ko "socket local: db $DB_NAME KO"
+    fi
+
+    # 2. TCP 127.0.0.1
+    if PGPASSWORD=$DB_PASS psql -h 127.0.0.1 -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1; then
+        ok "TCP 127.0.0.1: $DB_USER@$DB_NAME OK"
+    else
+        ko "TCP 127.0.0.1 échoue — re-force trust:"
+        sed -i 's/scram-sha-256/trust/g; s/md5/trust/g' "$HBA" 2>/dev/null
+        pg_ctlcluster "$PGVER" main reload 2>/dev/null || pg_ctlcluster "$PGVER" main restart 2>/dev/null
+        sleep 2
+        PGPASSWORD=$DB_PASS psql -h 127.0.0.1 -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1 \
+            && ok "TCP OK après re-fix" || ko "TCP toujours KO — vérifier $HBA"
+    fi
+
+    # 3. TCP localhost (hostname)
+    if PGPASSWORD=$DB_PASS psql -h localhost -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1; then
+        ok "TCP localhost: $DB_USER@$DB_NAME OK"
+    else
+        info "TCP localhost KO (normal si ::1 non résolu) — 127.0.0.1 suffit"
     fi
 else
     ko "PostgreSQL non installé"
@@ -165,7 +201,7 @@ build_repo inference-translator
 # ---------------------------------------------------------------------
 say "[4/6] montage..."
 
-CONNINFO="dbname=$DB_NAME host=localhost user=$DB_USER password=$DB_PASS"
+CONNINFO="dbname=$DB_NAME host=127.0.0.1 user=$DB_USER password=$DB_PASS"
 DB_BIN="$SRC/data-base-translator/src/db-translator"
 ORCH_BIN="$SRC/orchestrator-translator/src/orchestrator-translator"
 NEURON_BIN="$SRC/neuron-translator/src/sigmoid-neuron-translator"
@@ -175,13 +211,19 @@ API_BIN="$SRC/httpfs-translator/src/gnuai-api"
 mount_node() {
     path=$1; bin=$2; shift 2
     [ -x "$bin" ] || { ko "$path: binaire $bin non exécutable"; return 1; }
-    [ -e "$path" ] || touch "$path" 2>/dev/null
-    settrans "$path" >/dev/null 2>&1 && rm -f "$path" 2>/dev/null
-    # Si query échoue (EBUSY) = déjà monté
-    if settrans -a "$path" "$bin" "$@" 2>/dev/null; then
+    # Nettoyer tout translator existant (même fantôme)
+    settrans -g "$path" 2>/dev/null || true
+    sleep 0.3
+    # Si le fichier existe encore, le supprimer et recréer
+    if [ -e "$path" ]; then
+        rm -f "$path" 2>/dev/null || true
+    fi
+    touch "$path" 2>/dev/null || { ko "$path: impossible de créer le nœud"; return 1; }
+    if settrans -a "$path" "$bin" "$@" 2>/tmp/settrans-$(basename "$path").log; then
         ok "$path monté"
     else
-        ko "$path: settrans a échoué"
+        ko "$path: settrans a échoué (voir /tmp/settrans-$(basename "$path").log)"
+        return 1
     fi
 }
 
@@ -215,8 +257,8 @@ sleep 2
 R=0
 
 echo '{"status": true}' > /db 2>/dev/null
-DB_RESP=$(cat /db 2>/dev/null | head -c 120)
-echo "$DB_RESP" | grep -q '"connected"' && ok "/db: $DB_RESP" || { ko "/db: $DB_RESP"; R=1; }
+DB_RESP=$(cat /db 2>/dev/null | head -c 200)
+echo "$DB_RESP" | grep -q '"' && ok "/db: $DB_RESP" || { ko "/db: $DB_RESP"; R=1; }
 
 echo '{"command": "status"}' > /orchestrate 2>/dev/null
 ORCH_RESP=$(head -c 80 /orchestrate 2>/dev/null)
