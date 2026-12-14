@@ -34,9 +34,14 @@ say "[0/6] sources APT (Hurd ports)..."
 if ! grep -q "debian-ports" /etc/apt/sources.list 2>/dev/null; then
     cat > /etc/apt/sources.list <<'EOF'
 deb http://deb.debian.org/debian-ports sid main
-deb http://deb.debian.org/debian sid main
+deb http://deb.debian.org/debian-ports unreleased main
 EOF
     info "sources.list réparé pour Hurd"
+else
+    # Strip deb-src lines (debian-ports sid has no Sources → apt warning)
+    sed -i '/^deb-src/d' /etc/apt/sources.list 2>/dev/null
+    grep -q "^deb .*debian-ports sid" /etc/apt/sources.list 2>/dev/null || \
+        echo "deb http://deb.debian.org/debian-ports sid main" >> /etc/apt/sources.list
 fi
 apt-get update -qq 2>&1 | tail -2 || true
 
