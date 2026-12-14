@@ -39,8 +39,11 @@ EOF
     info "sources.list réparé pour Hurd"
 else
     # Strip deb-src lines (debian-ports sid has no Sources → apt warning)
+    # and deduplicate deb lines (apt warns on multiple identical targets)
     sed -i '/^deb-src/d' /etc/apt/sources.list 2>/dev/null
-    grep -q "^deb .*debian-ports sid" /etc/apt/sources.list 2>/dev/null || \
+    awk '!seen[$0]++' /etc/apt/sources.list > /etc/apt/sources.list.tmp 2>/dev/null \
+        && mv /etc/apt/sources.list.tmp /etc/apt/sources.list
+    grep -qE "^deb .*debian-ports/? sid " /etc/apt/sources.list 2>/dev/null || \
         echo "deb http://deb.debian.org/debian-ports sid main" >> /etc/apt/sources.list
 fi
 apt-get update -qq 2>&1 | tail -2 || true
