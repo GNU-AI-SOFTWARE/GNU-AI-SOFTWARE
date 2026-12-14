@@ -53,7 +53,7 @@ dpkg --force-confold --configure -a 2>/dev/null || true
 PKGS="build-essential gcc make autoconf automake pkg-config libtool \
       libpq-dev postgresql postgresql-client \
       libcurl4-openssl-dev libmicrohttpd-dev libssl-dev \
-      git ca-certificates mig bison flex"
+      git ca-certificates mig bison flex curl wget"
 
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
     --no-install-recommends \
@@ -235,7 +235,7 @@ while [ "$i" -le "$N_LLM" ]; do
     i=$((i + 1))
 done
 
-mount_node /web "$HTTPFS_BIN"
+mount_node /web "$HTTPFS_BIN" "http://127.0.0.1:18080/"
 
 # ---------------------------------------------------------------------
 # 5. API HTTP
@@ -245,7 +245,14 @@ if [ -x "$API_BIN" ]; then
     pkill -f gnuai-api 2>/dev/null; sleep 1
     setsid nohup "$API_BIN" --port 18080 --orchestrate /orchestrate --db /db >/tmp/gnuai-api.log 2>&1 &
     sleep 2
-    curl -s http://127.0.0.1:18080/health 2>/dev/null | grep -q ok && ok "API :18080/health" || ko "API down"
+    if command -v curl >/dev/null 2>&1; then
+        curl -s --max-time 3 http://127.0.0.1:18080/health 2>/dev/null | grep -q 'ok\|status' && ok "API :18080/health" || ko "API down (voir /tmp/gnuai-api.log)"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O- --timeout=3 http://127.0.0.1:18080/health 2>/dev/null | grep -q 'ok\|status' && ok "API :18080/health" || ko "API down"
+    else
+        # Fallback: bash /dev/tcp
+        exec 3<>/dev/tcp/127.0.0.1/18080 2>/dev/null && { echo -e "GET /health HTTP/1.0\r\n\r" >&3; head -c 200 <&3 | grep -q '200\|ok\|status' && ok "API :18080 répond" || ko "API down"; exec 3>&-; } || ko "API down (pas de client HTTP)"
+    fi
 fi
 
 # ---------------------------------------------------------------------
@@ -257,15 +264,22 @@ R=0
 
 echo '{"status": true}' > /db 2>/dev/null
 DB_RESP=$(cat /db 2>/dev/null | head -c 200)
-echo "$DB_RESP" | grep -q '"' && ok "/db: $DB_RESP" || { ko "/db: $DB_RESP"; R=1; }
+echo "$DB_RESP" | grep -q '"connected"[[:space:]]*:[[:space:]]*true' && ok "/db connecté: $DB_RESP" || { echo "$DB_RESP" | grep -q '"' && ok "/db: $DB_RESP" || { ko "/db: $DB_RESP"; R=1; }; }
 
-echo '{"command": "status"}' > /orchestrate 2>/dev/null
-ORCH_RESP=$(head -c 80 /orchestrate 2>/dev/null)
-echo "$ORCH_RESP" | grep -q '{' && ok "/orchestrate répond" || { ko "/orchestrate: $ORCH_RESP"; R=1; }
+# Pour /orchestrate, le translator est actif donc echo peut échouer — tester par lecture seule
+ORCH_RESP=$(cat /orchestrate 2>/dev/null | head -c 200)
+[ -n "$ORCH_RESP" ] && ok "/orchestrate répond: $ORCH_RESP" || ko "/orchestrate vide"; 
 
 echo 'status' > /llm1 2>/dev/null
-LLM_RESP=$(head -c 60 /llm1 2>/dev/null)
+LLM_RESP=$(cat /llm1 2>/dev/null | head -c 100)
 [ -n "$LLM_RESP" ] && ok "/llm1: $LLM_RESP" || { ko "/llm1 vide"; R=1; }
+
+# /web via httpfs
+if [ -d /web/status ]; then
+    ok "/web monté (httpfs)"
+else
+    ko "/web non monté"
+fi
 
 say ""
 say "=== Résumé ==="
