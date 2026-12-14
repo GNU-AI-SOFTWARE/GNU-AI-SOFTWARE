@@ -18,6 +18,10 @@
 # Example with llamafactory/tiny-supervised-dataset (300 records, 136 KB):
 #   sh scripts/train-from-hf.sh download \
 #     llamafactory/tiny-supervised-dataset train.json /tmp/training.ndjson
+#
+# French dataset (kloodia/alpaca_french, 51972 records, 25 MB — sample 2000):
+#   sh scripts/train-from-hf.sh download-fr /tmp/training-fr.ndjson
+#   # then in VM: ingest + train as above
 
 set -u
 
@@ -113,8 +117,41 @@ cmd_load() {
     ok "loaded (verify with: echo status > $node && cat $node)"
 }
 
+cmd_download_fr() {
+    out=$1
+    say "Downloading hf://datasets/kloodia/alpaca_french (French Alpaca, sampling 2000)..."
+    tmp=$(mktemp -d)
+    curl -sL --max-time 180 --retry 2 -o "$tmp/raw.jsonl" \
+        "https://huggingface.co/datasets/kloodia/alpaca_french/resolve/main/alpaca_french.jsonl" || {
+        ko "download failed"; exit 1; }
+    python3 - "$tmp/raw.jsonl" "$out" << 'PYEOF'
+import json, hashlib, random, sys
+raw, out = sys.argv[1:3]
+lines = open(raw).readlines()
+random.seed(42)
+sample = random.sample(lines, min(2000, len(lines)))
+n = 0
+with open(out, 'w') as f:
+    for i, line in enumerate(sample):
+        r = json.loads(line)
+        inp = r.get('INSTRUCTION', '').replace('\\n', '\n').strip()
+        outp = r.get('RESPONSE', '').replace('\\n', '\n').strip()
+        text = f"human: {inp}\ngpt: {outp}"
+        ck = hashlib.sha256(text.encode()).hexdigest()
+        f.write(json.dumps({
+            'source_url': f'hf://datasets/kloodia/alpaca_french/alpaca_french.jsonl#{i}',
+            'content': text, 'checksum': ck
+        }, ensure_ascii=False) + '\n')
+        n += 1
+print(f'{n} French records -> {out}', file=sys.stderr)
+PYEOF
+    rm -rf "$tmp"
+    ok "$out ready"
+}
+
 case "${1:-}" in
-    download) shift; cmd_download "$@" ;;
+    download)    shift; cmd_download "$@" ;;
+    download-fr) shift; cmd_download_fr "$@" ;;
     ingest)   shift; cmd_ingest "$@" ;;
     train)    shift; cmd_train "$@" ;;
     load)     shift; cmd_load "$@" ;;
