@@ -274,9 +274,9 @@ echo 'status' > /llm1 2>/dev/null
 LLM_RESP=$(cat /llm1 2>/dev/null | head -c 100)
 [ -n "$LLM_RESP" ] && ok "/llm1: $LLM_RESP" || { ko "/llm1 vide"; R=1; }
 
-# /web via httpfs
-if [ -d /web/status ]; then
-    ok "/web monté (httpfs)"
+# /web via httpfs — check the translator is active (settrans lists it) or the node has content
+if settrans /web >/dev/null 2>&1 || [ -n "$(ls /web/ 2>/dev/null)" ]; then
+    ok "/web monté (httpfs): $(ls /web/ 2>/dev/null | tr '\n' ' ')"
 else
     ko "/web non monté"
 fi
