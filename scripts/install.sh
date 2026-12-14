@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 #
-# guest-build-and-mount.sh — compile et monte TOUTE la stack GNU AI
+# install.sh — compile et monte TOUTE la stack GNU AI
 # dans la VM Hurd.  À lancer en root dans la VM :
 #
-#   sh /root/GNU-AI/GNU-AI-SOFTWARE/scripts/guest-build-and-mount.sh
+#   sh /root/GNU-AI/GNU-AI-SOFTWARE/scripts/install.sh
 #
 # Environnement :
 #   N_LLM     nombre de nœuds /llm (défaut 4)
