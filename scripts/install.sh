@@ -227,13 +227,9 @@ mount_node() {
 }
 
 mount_node /db "$DB_BIN" --conninfo "$CONNINFO"
-mount_node /orchestrate "$ORCH_BIN"
-
-i=1
-while [ "$i" -le "$N_LLM" ]; do
-    mount_node "/llm$i" "$NEURON_BIN"
-    i=$((i + 1))
-done
+# L'orchestrateur monte lui-même les /llm<N> (scalable, phase 4.3) :
+# on lui passe --instances node:/llm --neuron <bin> et --min-instances N_LLM
+mount_node /orchestrate "$ORCH_BIN" --storage "db:/db" --instances "node:/llm" --neuron "$NEURON_BIN" --min-instances "$N_LLM"
 
 mount_node /web "$HTTPFS_BIN" "http://127.0.0.1:18080/"
 
