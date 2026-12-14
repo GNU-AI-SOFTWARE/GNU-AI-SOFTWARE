@@ -271,6 +271,20 @@ echo 'status' > /llm1 2>/dev/null
 LLM_RESP=$(cat /llm1 2>/dev/null | head -c 100)
 [ -n "$LLM_RESP" ] && ok "/llm1: $LLM_RESP" || { ko "/llm1 vide"; R=1; }
 
+# Load the trained model on all /llm nodes (if it exists)
+MODEL=""
+for m in "$SRC/model-hf-fr.nn" "$SRC/model-hf.nn" /root/gnuai-model.nn; do
+    [ -f "$m" ] && MODEL="$m" && break
+done
+if [ -n "$MODEL" ]; then
+    i=1
+    while [ "$i" -le "$N_LLM" ]; do
+        printf "load %s\n" "$MODEL" > "/llm$i" 2>/dev/null
+        i=$((i + 1))
+    done
+    ok "modèle chargé sur /llm1..$N_LLM: $MODEL"
+fi
+
 # /web via httpfs — check the translator is active (settrans lists it) or the node has content
 if settrans /web >/dev/null 2>&1 || [ -n "$(ls /web/ 2>/dev/null)" ]; then
     ok "/web monté (httpfs): $(ls /web/ 2>/dev/null | tr '\n' ' ')"
