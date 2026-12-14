@@ -22,6 +22,10 @@
 # French dataset (kloodia/alpaca_french, 51972 records, 25 MB — sample 2000):
 #   sh scripts/train-from-hf.sh download-fr /tmp/training-fr.ndjson
 #   # then in VM: ingest + train as above
+#
+# Python code dataset (iamtarun/python_code_instructions_18k_alpaca, 18612
+# records via datasets-server API — parquet not needed, sample 3000):
+#   sh scripts/train-from-hf.sh download-python /tmp/training-python.ndjson
 
 set -u
 
@@ -149,9 +153,52 @@ PYEOF
     ok "$out ready"
 }
 
+cmd_download_python() {
+    out=$1
+    target=${2:-3000}
+    say "Fetching iamtarun/python_code_instructions_18k_alpaca via datasets-server API ($target records)..."
+    python3 - "$out" "$target" << 'PYEOF'
+import json, hashlib, sys, urllib.request, time
+out, target = sys.argv[1], int(sys.argv[2])
+rows = []
+offset = 0
+while len(rows) < target:
+    url = (f"https://datasets-server.huggingface.co/rows?"
+           f"dataset=iamtarun%2Fpython_code_instructions_18k_alpaca"
+           f"&config=default&split=train&offset={offset}&length=100")
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            d = json.load(r)
+        batch = d.get('rows', [])
+        if not batch: break
+        rows.extend(batch)
+        offset += len(batch)
+    except Exception as e:
+        print(f'  retry at {offset}: {e}', file=sys.stderr)
+        time.sleep(2)
+n = 0
+with open(out, 'w') as f:
+    for i, r in enumerate(rows):
+        row = r['row']
+        inp = row.get('instruction', '')
+        if row.get('input'):
+            inp += '\n' + row['input']
+        text = f"human: {inp}\ngpt: {row.get('output', '')}"
+        ck = hashlib.sha256(text.encode()).hexdigest()
+        f.write(json.dumps({
+            'source_url': f'hf://datasets/iamtarun/python_code_instructions_18k_alpaca/train#{i}',
+            'content': text, 'checksum': ck
+        }, ensure_ascii=False) + '\n')
+        n += 1
+print(f'{n} Python records -> {out}', file=sys.stderr)
+PYEOF
+    ok "$out ready"
+}
+
 case "${1:-}" in
-    download)    shift; cmd_download "$@" ;;
-    download-fr) shift; cmd_download_fr "$@" ;;
+    download)      shift; cmd_download "$@" ;;
+    download-fr)   shift; cmd_download_fr "$@" ;;
+    download-python) shift; cmd_download_python "$@" ;;
     ingest)   shift; cmd_ingest "$@" ;;
     train)    shift; cmd_train "$@" ;;
     load)     shift; cmd_load "$@" ;;
