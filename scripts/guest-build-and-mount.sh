@@ -96,28 +96,34 @@ if [ -n "$PGVER" ]; then
         sleep 1
     fi
 
-    # --- Créer DB + user via socket (peer auth en tant que postgres) ---
-    # Méthode robuste qui marche même si TCP auth est cassée
-    su - postgres -c "psql -c \"CREATE DATABASE $DB_NAME;\"" 2>/dev/null || true
-    su - postgres -c "psql -c \"DO \\\$\\\$ BEGIN
-        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='$DB_USER') THEN
-            CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASS' SUPERUSER;
-        ELSE
-            ALTER ROLE $DB_USER WITH PASSWORD '$DB_PASS' SUPERUSER;
-        END IF;
-    END \\\$\\\$;\"" 2>/dev/null || \
-    su - postgres -c "psql -c \"CREATE USER $DB_USER WITH PASSWORD '$DB_PASS' SUPERUSER;\"" 2>/dev/null || true
-    su - postgres -c "psql -c \"GRANT ALL ON DATABASE $DB_NAME TO $DB_USER;\"" 2>/dev/null || true
-    su - postgres -c "psql -d $DB_NAME -c 'GRANT ALL ON SCHEMA public TO $DB_USER;'" 2>/dev/null || true
-    su - postgres -c "psql -d $DB_NAME -c 'GRANT ALL ON SCHEMA public TO public;'" 2>/dev/null || true
+    # --- Créer DB + user via un fichier SQL (évite les problèmes de quoting) ---
+    # Sur Hurd, le user postgres a /sbin/nologin → il faut su -s /bin/sh
+    # et cd /tmp car getcwd() échoue depuis /root
+    PGSQL=/tmp/gnuai-pg-setup.sql
+    cat > "$PGSQL" <<SQLEOF
+CREATE DATABASE $DB_NAME;
+DO \$do\$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN
+        CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASS' SUPERUSER;
+    ELSE
+        ALTER ROLE $DB_USER WITH PASSWORD '$DB_PASS' SUPERUSER;
+    END IF;
+END
+\$do\$;
+GRANT ALL ON DATABASE $DB_NAME TO $DB_USER;
+SQLEOF
+    su -s /bin/sh postgres -c "cd /tmp && psql -f $PGSQL" 2>/dev/null || true
+    su -s /bin/sh postgres -c "cd /tmp && psql -d $DB_NAME -c 'GRANT ALL ON SCHEMA public TO $DB_USER; GRANT ALL ON SCHEMA public TO public;'" 2>/dev/null || true
+    rm -f "$PGSQL"
 
     # Recharger la config au cas où
     pg_ctlcluster "$PGVER" main reload 2>/dev/null || true
     sleep 1
 
     # --- Tests de connexion ---
-    # 1. Socket local (peer/trust)
-    if su - postgres -c "psql -d $DB_NAME -c 'SELECT 1;'" >/dev/null 2>&1; then
+    # 1. Socket local (en tant que postgres)
+    if su -s /bin/sh postgres -c "cd /tmp && psql -d $DB_NAME -c 'SELECT 1;'" >/dev/null 2>&1; then
         ok "socket local: db $DB_NAME OK"
     else
         ko "socket local: db $DB_NAME KO"
@@ -133,13 +139,6 @@ if [ -n "$PGVER" ]; then
         sleep 2
         PGPASSWORD=$DB_PASS psql -h 127.0.0.1 -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1 \
             && ok "TCP OK après re-fix" || ko "TCP toujours KO — vérifier $HBA"
-    fi
-
-    # 3. TCP localhost (hostname)
-    if PGPASSWORD=$DB_PASS psql -h localhost -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1; then
-        ok "TCP localhost: $DB_USER@$DB_NAME OK"
-    else
-        info "TCP localhost KO (normal si ::1 non résolu) — 127.0.0.1 suffit"
     fi
 else
     ko "PostgreSQL non installé"
@@ -205,7 +204,7 @@ CONNINFO="dbname=$DB_NAME host=127.0.0.1 user=$DB_USER password=$DB_PASS"
 DB_BIN="$SRC/data-base-translator/src/db-translator"
 ORCH_BIN="$SRC/orchestrator-translator/src/orchestrator-translator"
 NEURON_BIN="$SRC/neuron-translator/src/sigmoid-neuron-translator"
-HTTPFS_BIN="$SRC/httpfs-translator/src/httpfs-translator"
+HTTPFS_BIN="$SRC/httpfs-translator/src/httpfs"
 API_BIN="$SRC/httpfs-translator/src/gnuai-api"
 
 mount_node() {
