@@ -195,6 +195,7 @@ build_repo neuron-translator
 build_repo orchestrator-translator
 build_repo httpfs-translator
 build_repo inference-translator
+build_repo agent-translator
 
 # ---------------------------------------------------------------------
 # 4. Montage
@@ -207,6 +208,7 @@ ORCH_BIN="$SRC/orchestrator-translator/src/orchestrator-translator"
 NEURON_BIN="$SRC/neuron-translator/src/sigmoid-neuron-translator"
 HTTPFS_BIN="$SRC/httpfs-translator/src/httpfs"
 API_BIN="$SRC/httpfs-translator/src/gnuai-api"
+AGENT_BIN="$SRC/agent-translator/src/agent-translator"
 
 mount_node() {
     path=$1; bin=$2; shift 2
@@ -231,6 +233,9 @@ mount_node /db "$DB_BIN" --conninfo "$CONNINFO"
 # L'orchestrateur monte lui-même les /llm<N> (scalable, phase 4.3) :
 # on lui passe --instances node:/llm --neuron <bin> et --min-instances N_LLM
 mount_node /orchestrate "$ORCH_BIN" --storage "db:/db" --instances "node:/llm" --neuron "$NEURON_BIN" --min-instances "$N_LLM"
+
+# /agent — nœud holistique : prompt utilisateur → orchestrateur (agent loop)
+mount_node /agent "$AGENT_BIN" --orchestrate /orchestrate --db /db
 
 mount_node /web "$HTTPFS_BIN" "http://127.0.0.1:18080/"
 
@@ -290,6 +295,13 @@ if settrans /web >/dev/null 2>&1 || [ -n "$(ls /web/ 2>/dev/null)" ]; then
     ok "/web monté (httpfs): $(ls /web/ 2>/dev/null | tr '\n' ' ')"
 else
     ko "/web non monté"
+fi
+
+# /agent — holistic node
+if [ -d /agent ] && [ -e /agent/status ]; then
+    ok "/agent monté: $(cat /agent/status 2>/dev/null | head -c 120)"
+else
+    ko "/agent non monté"
 fi
 
 say ""
