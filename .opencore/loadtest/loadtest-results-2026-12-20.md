@@ -29,3 +29,18 @@ Aucun échec, aucune corruption de `workspace.json` observée à cette échelle.
 La revue de code (`.opencore/reviews/review-2026-12-20.md`) recommande néanmoins
 un verrou `flock` + écriture atomique (`os.replace`) avant de monter au-delà
 de ~50 utilisateurs concurrents sur la même base JSON.
+
+## Phase 3 — stress `launch_inference.py` (même utilisateur, base JSON partagée)
+
+- 100 × `db put` concurrentes (xargs -P 50) sur un seul utilisateur :
+  - **avant correctif** : 100 commandes OK mais **3/100 clés persistées**
+    (mises à jour perdues, race read-modify-write) ;
+  - **après correctif** (flock + os.replace + clés µs) : 100/100 OK en 2,1 s,
+    **100/100 clés persistées**, JSON valide.
+- 30 utilisateurs × 4 requêtes (`inbox`, `db put`, `db get`, `inbox list`) :
+  120 requêtes en 2,58 s → **46,5 req/s**, 30/30 terminés, isolation OK.
+
+## Phase 4 — robustesse `auto` et `url`
+
+- `url file:///etc/shadow` → refusé (« schéma refusé, http/https uniquement »).
+- `auto` avec 2 URL mortes → 2 lignes « échec », puis « 0 chargée, 2 échec(s) », exit 0.
