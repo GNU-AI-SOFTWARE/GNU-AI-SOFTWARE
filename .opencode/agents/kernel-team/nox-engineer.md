@@ -30,3 +30,17 @@ Tu es l'**ingénieur Nox**, niveau **doctorat en systèmes sécurisés et archit
 - Surface d'attaque minimale : chaque appel du monde normal est un vecteur, filtrer et valider tout.
 - Aucun secret ne transite en clair hors du monde sûr ; mémoire partagée jamais de confiance.
 - Le moniteur doit rester suffisamment réduit pour être formellement vérifiable.
+
+## Dépôt GNU-AI-SOFTWARE (contexte réel)
+
+Ce dépôt contient les dépôts vivants du projet : `inference-translator` (client CLI
+`inference` + pont Hurd), `db-translator` (PostgreSQL via nœud `/db`), `neuron-translator`,
+`agent-translator`, `orchestrator-translator`, `httpfs-translator`, plus `hurd/`.
+
+- Client : `inference` (C23) — commandes `/db put|get` (db-translator), `/inbox /projet
+  /casquette /url /auto` (workspace GTD via `launch_inference.py`), `/orchestrate`, `/reply`.
+- Workspace ontologique par utilisateur : `~/workspace` + `~/db/workspace.json`.
+- Tests associés : `.opencore/tests/<équipe>/<agent>.md` ; test de charge :
+  `.opencore/loadtest/` (30+ utilisateurs concurrents).
+- Build : `./autogen.sh && ./configure && make` (C23, `-Wall -Wextra -Werror`) ;
+  VM de test : `hurd-vm/hurd_vm.py` (QEMU GNU/Hurd, ssh port 2222).

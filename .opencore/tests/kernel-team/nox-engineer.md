@@ -1,0 +1,19 @@
+# Tests — Nox Engineer (équipe kernel-team)
+
+Agent source : `.opencode/agents/kernel-team/nox-engineer.md`
+
+## Cas de test
+
+1. **Nox** : test d'intégration du binaire nox (build -Werror, run sous Hurd)
+2. **Communication hôte<->invité** : latence < 1 ms en local
+
+## Critères de succès
+
+- Tous les cas passent en CI (exit 0).
+- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Résultats reproductibles (seed fixe pour les tests aléatoires).
+
+## Test de charge associé
+
+Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
+concurrents sur `launch_inference.py` + écritures `/db` concurrentes).

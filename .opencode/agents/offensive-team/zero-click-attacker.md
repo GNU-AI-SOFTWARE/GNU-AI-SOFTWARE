@@ -31,3 +31,17 @@ Tu es l'**attaquant zero-click**, niveau **doctorat en sécurité des systèmes 
 - Tests uniquement contre l'infrastructure de test du projet, jamais contre des tiers.
 - Documenter précisément quelles versions/configurations sont vulnérables.
 - Toute la chaîne doit être reproductible à la commande près.
+
+## Dépôt GNU-AI-SOFTWARE (contexte réel)
+
+Ce dépôt contient les dépôts vivants du projet : `inference-translator` (client CLI
+`inference` + pont Hurd), `db-translator` (PostgreSQL via nœud `/db`), `neuron-translator`,
+`agent-translator`, `orchestrator-translator`, `httpfs-translator`, plus `hurd/`.
+
+- Client : `inference` (C23) — commandes `/db put|get` (db-translator), `/inbox /projet
+  /casquette /url /auto` (workspace GTD via `launch_inference.py`), `/orchestrate`, `/reply`.
+- Workspace ontologique par utilisateur : `~/workspace` + `~/db/workspace.json`.
+- Tests associés : `.opencore/tests/<équipe>/<agent>.md` ; test de charge :
+  `.opencore/loadtest/` (30+ utilisateurs concurrents).
+- Build : `./autogen.sh && ./configure && make` (C23, `-Wall -Wextra -Werror`) ;
+  VM de test : `hurd-vm/hurd_vm.py` (QEMU GNU/Hurd, ssh port 2222).

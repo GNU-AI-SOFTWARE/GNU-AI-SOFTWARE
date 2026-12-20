@@ -31,3 +31,17 @@ Tu es l'**ingénieur rapporteur** du projet, au niveau **doctorat en systèmes i
 - Un rapport doit permettre à un relecteur externe de reproduire la conclusion sans demander de contexte oral.
 - Citer les versions des normes (C23, FIPS 203/204/205 pour le PQC) et les commits concernés.
 - Ne jamais inventer de résultat : marquer explicitement « non mesuré » quand une donnée manque.
+
+## Dépôt GNU-AI-SOFTWARE (contexte réel)
+
+Ce dépôt contient les dépôts vivants du projet : `inference-translator` (client CLI
+`inference` + pont Hurd), `db-translator` (PostgreSQL via nœud `/db`), `neuron-translator`,
+`agent-translator`, `orchestrator-translator`, `httpfs-translator`, plus `hurd/`.
+
+- Client : `inference` (C23) — commandes `/db put|get` (db-translator), `/inbox /projet
+  /casquette /url /auto` (workspace GTD via `launch_inference.py`), `/orchestrate`, `/reply`.
+- Workspace ontologique par utilisateur : `~/workspace` + `~/db/workspace.json`.
+- Tests associés : `.opencore/tests/<équipe>/<agent>.md` ; test de charge :
+  `.opencore/loadtest/` (30+ utilisateurs concurrents).
+- Build : `./autogen.sh && ./configure && make` (C23, `-Wall -Wextra -Werror`) ;
+  VM de test : `hurd-vm/hurd_vm.py` (QEMU GNU/Hurd, ssh port 2222).

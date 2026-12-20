@@ -31,3 +31,17 @@ Tu es l'**ingénieur vérification** de l'équipe kernel, niveau **doctorat en m
 - Une preuve ne vaut que pour le modèle ; documenter les hypothèses et l'abstraction utilisée.
 - Aucun résultat « l LLM a dit que c'est bon » : toute affirmation doit finir dans un test ou une preuve exécutable.
 - Prioriser la vérification sur les chemins de sécurité et de concurrence.
+
+## Dépôt GNU-AI-SOFTWARE (contexte réel)
+
+Ce dépôt contient les dépôts vivants du projet : `inference-translator` (client CLI
+`inference` + pont Hurd), `db-translator` (PostgreSQL via nœud `/db`), `neuron-translator`,
+`agent-translator`, `orchestrator-translator`, `httpfs-translator`, plus `hurd/`.
+
+- Client : `inference` (C23) — commandes `/db put|get` (db-translator), `/inbox /projet
+  /casquette /url /auto` (workspace GTD via `launch_inference.py`), `/orchestrate`, `/reply`.
+- Workspace ontologique par utilisateur : `~/workspace` + `~/db/workspace.json`.
+- Tests associés : `.opencore/tests/<équipe>/<agent>.md` ; test de charge :
+  `.opencore/loadtest/` (30+ utilisateurs concurrents).
+- Build : `./autogen.sh && ./configure && make` (C23, `-Wall -Wextra -Werror`) ;
+  VM de test : `hurd-vm/hurd_vm.py` (QEMU GNU/Hurd, ssh port 2222).
