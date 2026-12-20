@@ -15,6 +15,8 @@ if [ ! -f /var/lib/postgresql/19/main/PG_VERSION ]; then
 fi
 
 # 3. Write config with python (avoids shell quoting hell)
+CONF=/var/lib/postgresql/19/main/postgresql.conf
+HBA=/var/lib/postgresql/19/main/pg_hba.conf
 python3 << 'PYEOF'
 conf = "/var/lib/postgresql/19/main/postgresql.conf"
 hba = "/var/lib/postgresql/19/main/pg_hba.conf"
@@ -25,7 +27,7 @@ with open(hba, "w") as f:
     f.write("host all all 127.0.0.1/32 trust\n")
     f.write("host all all ::1/128 trust\n")
 PYEOF
-chown postgres "$conf" "$hba" 2>/dev/null || true
+chown postgres "$CONF" "$HBA" 2>/dev/null || true
 
 # 4. Stop if running, then start
 su -s /bin/sh postgres -c "cd /tmp && pg_ctl -D /var/lib/postgresql/19/main stop -m fast" 2>/dev/null || true
