@@ -71,6 +71,11 @@ command -v psql >/dev/null 2>&1 && ok "postgresql client" || ko "postgresql manq
 # ---------------------------------------------------------------------
 say "[2/6] PostgreSQL..."
 
+# D'abord essayer le script robuste pg-setup.sh (Hurd: pas de cluster auto)
+if [ -x "$(dirname "$0")/pg-setup.sh" ]; then
+    sh "$(dirname "$0")/pg-setup.sh" 2>&1 | tail -2
+fi
+
 # Trouver la version installée
 PGVER=$(ls /etc/postgresql/ 2>/dev/null | head -1)
 if [ -z "$PGVER" ]; then
