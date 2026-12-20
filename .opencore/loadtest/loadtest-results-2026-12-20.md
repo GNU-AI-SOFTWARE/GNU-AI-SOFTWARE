@@ -44,3 +44,12 @@ de ~50 utilisateurs concurrents sur la même base JSON.
 
 - `url file:///etc/shadow` → refusé (« schéma refusé, http/https uniquement »).
 - `auto` avec 2 URL mortes → 2 lignes « échec », puis « 0 chargée, 2 échec(s) », exit 0.
+
+## Phase 5 — 100 utilisateurs (2026-12-20, post-correctifs)
+
+- 100 utilisateurs `load01..load100`, 4 requêtes chacun (`init`, `inbox`, `db put`,
+  `db get`) en parallèle (xargs -P 100) : **400 requêtes en 9,1 s → 43,8 req/s**,
+  isolation vérifiée **100/100** (chaque `db get` rend sa propre valeur).
+- Stress : 100 utilisateurs × 10 `db put` = **1000 requêtes en 26,3 s → 38,0 req/s**,
+  **0 échec, 100/100 utilisateurs à 10/10 clés persistées** (verrou flock + écriture
+  atomique + clés microsecondes tiennent à cette échelle).
