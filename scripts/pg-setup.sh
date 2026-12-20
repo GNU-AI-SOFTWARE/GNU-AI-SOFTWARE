@@ -30,6 +30,8 @@ PYEOF
 chown postgres "$CONF" "$HBA" 2>/dev/null || true
 
 # 4. Stop if running, then start
+mkdir -p /var/run/postgresql
+chown postgres /var/run/postgresql
 su -s /bin/sh postgres -c "cd /tmp && pg_ctl -D /var/lib/postgresql/19/main stop -m fast" 2>/dev/null || true
 sleep 1
 su -s /bin/sh postgres -c "cd /tmp && pg_ctl -D /var/lib/postgresql/19/main -l /tmp/pg.log start" 2>&1
