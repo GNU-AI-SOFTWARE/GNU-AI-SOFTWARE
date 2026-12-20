@@ -43,30 +43,58 @@ def download(url, dest):
     tmp.replace(dest)
     return dest
 
+CHUNK = 20000  # lignes par save : borne la mémoire (pas de read_table entier)
+
 def main():
     total = 0
     for config, split, url in FILES:
         dest = CACHE / config / split / url.rsplit("/", 1)[-1]
         print(f"== {config}/{split}: {url.rsplit('/',1)[-1]}", flush=True)
         path = download(url, dest)
-        table = pq.read_table(path)
-        col = table.column("text").to_pylist()
-        with li.db_lock():
-            base = li.db_load()
-            branche = base.setdefault("contexte", {})
-            for i, texte in enumerate(col):
-                if not texte or not texte.strip():
+        pf = pq.ParquetFile(path)
+        n = pf.metadata.num_rows
+        # reprise : saute les lignes déjà ingérées pour ce split
+        base0 = li.db_load()
+        deja = sum(1 for v in base0.get("contexte", {}).values()
+                   if isinstance(v, dict) and v.get("type") == "hf"
+                   and v.get("url", "").startswith(
+                       f"hf://datasets/Salesforce/wikitext/{config}/{split}#"))
+        print(f"   {n} lignes dans le parquet, {deja} déjà en base", flush=True)
+        vus = 0
+        buf = []
+        for rg in pf.iter_batches(batch_size=CHUNK):
+            for texte in rg.column("text").to_pylist():
+                vus += 1
+                if vus <= deja:
                     continue
-                cle = li.datetime.now(li.timezone.utc).strftime("%Y%m%dT%H%M%S%f")
-                src = f"hf://datasets/Salesforce/wikitext/{config}/{split}#{i}"
-                branche[cle] = {
-                    "titre": src, "type": "hf", "url": src,
-                    "checksum": hashlib.sha256(texte.encode()).hexdigest(),
-                    "contenu": texte,
-                }
-                total += 1
-            li.db_save(base)
-        print(f"   {len(col)} lignes lues, total base: {total}", flush=True)
+                if texte and texte.strip():
+                    buf.append(texte)
+            if len(buf) >= CHUNK:
+                with li.db_lock():
+                    base = li.db_load()
+                    branche = base.setdefault("contexte", {})
+                    for texte in buf:
+                        cle = li.datetime.now(li.timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+                        src = f"hf://datasets/Salesforce/wikitext/{config}/{split}#{vus}"
+                        branche[cle] = {"titre": src, "type": "hf", "url": src,
+                                        "checksum": hashlib.sha256(texte.encode()).hexdigest(),
+                                        "contenu": texte}
+                    li.db_save(base)
+                total += len(buf); buf = []
+                print(f"   total {total}", flush=True)
+        if buf:
+            with li.db_lock():
+                base = li.db_load()
+                branche = base.setdefault("contexte", {})
+                for texte in buf:
+                    cle = li.datetime.now(li.timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+                    src = f"hf://datasets/Salesforce/wikitext/{config}/{split}#{vus}"
+                    branche[cle] = {"titre": src, "type": "hf", "url": src,
+                                    "checksum": hashlib.sha256(texte.encode()).hexdigest(),
+                                    "contenu": texte}
+                li.db_save(base)
+            total += len(buf)
+        print(f"   total final {total}", flush=True)
     print(f"Terminé : {total} enregistrements HF dans {li.DB_FILE}")
 
 if __name__ == "__main__":
