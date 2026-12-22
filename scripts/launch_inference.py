@@ -27,6 +27,21 @@ Commandes :
     python3 launch_inference.py inbox list          # liste les éléments à traiter
     python3 launch_inference.py projet <nom> <description...>
     python3 launch_inference.py casquette <nom> <description...>
+    python3 launch_inference.py instances             # liste les instances multi-tâches
+
+Multi-tâches (plusieurs instances par utilisateur) :
+    python3 launch_inference.py --instance projet-x init
+    python3 launch_inference.py -i projet-x note contexte "titre" "contenu..."
+    python3 launch_inference.py --instance projet-x db put contexte "titre" "contenu..."
+    python3 launch_inference.py --instance projet-x install-cron
+    LAUNCH_INFERENCE_INSTANCE=projet-x python3 launch_inference.py auto
+
+Sans --instance, l'instance par défaut (~/workspace + ~/db) est utilisée,
+comme avant. Chaque instance nommée « foo » dispose de son propre workspace
+(~/.launch_inference/foo/workspace), de sa propre base /db
+(~/.launch_inference/foo/db, verrou ~/.launch_inference/foo/db/.lock) et de
+sa propre tâche cron : plusieurs instances tournent en parallèle sans
+interférer.
 """
 
 import fcntl
@@ -43,6 +58,37 @@ from pathlib import Path
 WORKSPACE = Path.home() / "workspace"
 DB_DIR = Path.home() / "db"          # base de données du workspace (~/db)
 DB_FILE = DB_DIR / "workspace.json"
+INSTANCE_ROOT = Path.home() / ".launch_inference"  # instances nommées multi-tâches
+INSTANCE: str | None = None           # instance active (None = instance par défaut)
+
+
+def _slug_instance(nom: str) -> str:
+    """Normalise un nom d'instance en slug sûr (minuscule, [a-z0-9-])."""
+    slug = re.sub(r"[^a-z0-9]+", "-", nom.lower()).strip("-")
+    if not slug or slug in (".", ".."):
+        sys.exit(f"Nom d'instance invalide : {nom!r}")
+    return slug
+
+
+def configure_instance(nom: str | None) -> None:
+    """Sélectionne l'instance (workspace + base /db) utilisée par la commande.
+
+    Sans nom (défaut) : ~/workspace et ~/db, comportement historique.
+    Instance nommée « foo » : ~/.launch_inference/foo/workspace et
+    ~/.launch_inference/foo/db. Plusieurs instances peuvent donc tourner
+    en parallèle chez le même utilisateur, chacune avec son propre
+    verrou ~/…/db/.lock et sa propre tâche cron.
+    """
+    global WORKSPACE, DB_DIR, DB_FILE, INSTANCE
+    INSTANCE = _slug_instance(nom) if nom else None
+    if INSTANCE is None:
+        WORKSPACE = Path.home() / "workspace"
+        DB_DIR = Path.home() / "db"
+    else:
+        racine = INSTANCE_ROOT / INSTANCE
+        WORKSPACE = racine / "workspace"
+        DB_DIR = racine / "db"
+    DB_FILE = DB_DIR / "workspace.json"
 
 ONTOLOGIE = {
     "nom": "Workspace ontologique personnel",
@@ -72,8 +118,9 @@ ONTOLOGIE = {
 }
 
 
-def init(workspace: Path = WORKSPACE) -> None:
+def init(workspace: Path | None = None) -> None:
     """Crée l'arborescence complète du workspace et le manifeste ontologique."""
+    workspace = workspace or WORKSPACE
     for branche, spec in ONTOLOGIE["branches"].items():
         for sous in spec["sous-branches"]:
             (workspace / branche / sous).mkdir(parents=True, exist_ok=True)
@@ -91,8 +138,9 @@ def init(workspace: Path = WORKSPACE) -> None:
         print(f"  ├── {branche}/")
 
 
-def note(branche: str, titre: str, contenu: str, workspace: Path = WORKSPACE) -> None:
+def note(branche: str, titre: str, contenu: str, workspace: Path | None = None) -> None:
     """Ajoute une note de contexte dans une branche du workspace."""
+    workspace = workspace or WORKSPACE
     if branche not in ONTOLOGIE["branches"]:
         sys.exit(f"Branche inconnue : {branche!r}. "
                  f"Branches valides : {', '.join(ONTOLOGIE['branches'])}")
@@ -106,8 +154,9 @@ def note(branche: str, titre: str, contenu: str, workspace: Path = WORKSPACE) ->
     print(f"Note enregistrée : {chemin}")
 
 
-def list_notes(workspace: Path = WORKSPACE) -> None:
+def list_notes(workspace: Path | None = None) -> None:
     """Liste toutes les notes de contexte du workspace."""
+    workspace = workspace or WORKSPACE
     dossier = workspace / "contexte"
     if not dossier.exists():
         print("Aucune note de contexte (workspace non initialisé).")
@@ -121,8 +170,9 @@ def list_notes(workspace: Path = WORKSPACE) -> None:
         print(f"  - {n.name}")
 
 
-def branche(nom: str, parent: str = "casquettes", workspace: Path = WORKSPACE) -> None:
+def branche(nom: str, parent: str = "casquettes", workspace: Path | None = None) -> None:
     """Crée une nouvelle sous-branche (ex. une nouvelle casquette)."""
+    workspace = workspace or WORKSPACE
     if parent not in ONTOLOGIE["branches"]:
         sys.exit(f"Branche parente inconnue : {parent!r}")
     safe = nom.lower().replace(" ", "-")
@@ -199,7 +249,10 @@ def db_read(branche: str | None = None) -> None:
         entrees = data.get(branche, {})
         print(f"[{branche}] {len(entrees)} entrée(s) :")
         for cle, e in sorted(entrees.items()):
-            print(f"  {cle} — {e['titre']}\n    {e['contenu']}")
+            if not isinstance(e, dict):
+                print(f"  {cle} — (entrée non structurée, ignorée)")
+                continue
+            print(f"  {cle} — {e.get('titre', '?')}\n    {e.get('contenu', '')}")
     else:
         for b, entrees in data.items():
             print(f"[{b}] {len(entrees)} entrée(s)")
@@ -272,8 +325,8 @@ def url_add(url: str, branche: str = "contexte") -> None:
           f"({len(contenu)} caractères)")
 
 
-def auto_ingest(fichier_urls: Path = DB_DIR / "urls.txt") -> None:
-    """Ingère automatiquement toutes les URL listées dans ~/db/urls.txt.
+def auto_ingest(fichier_urls: Path | None = None) -> None:
+    """Ingère automatiquement toutes les URL listées dans <db>/urls.txt.
 
     Format du fichier : une URL par ligne, « # » pour les commentaires,
     « url|branche » pour choisir la branche (contexte par défaut).
@@ -281,6 +334,7 @@ def auto_ingest(fichier_urls: Path = DB_DIR / "urls.txt") -> None:
     Le contenu de chaque page est stocké dans la base /db : le LLM le
     recharge ensuite automatiquement comme contexte à chaque inférence.
     """
+    fichier_urls = fichier_urls or DB_DIR / "urls.txt"
     if not fichier_urls.exists():
         sys.exit(f"Fichier d'URL introuvable : {fichier_urls}\n"
                  f"Créez-le avec une URL par ligne.")
@@ -326,9 +380,10 @@ def cmd_inbox(texte: str | None) -> None:
         f"# {texte}\n\n- capturé le : {horodatage}\n- statut : à traiter\n",
         encoding="utf-8",
     )
-    data = db_load()
-    data.setdefault("inbox", {})[horodatage] = {"titre": texte, "contenu": ""}
-    db_save(data)
+    with db_lock():
+        data = db_load()
+        data.setdefault("inbox", {})[horodatage] = {"titre": texte, "contenu": ""}
+        db_save(data)
     print(f"Capturé dans l'inbox : {chemin}")
 
 
@@ -342,12 +397,13 @@ def cmd_projet(nom: str, description: str) -> None:
         "## Prochaine action\n- \n\n## Notes\n- \n",
         encoding="utf-8",
     )
-    data = db_load()
-    cle = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
-    data.setdefault("projets", {})[cle] = {
-        "titre": nom, "contenu": description, "dossier": str(dossier),
-    }
-    db_save(data)
+    with db_lock():
+        data = db_load()
+        cle = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        data.setdefault("projets", {})[cle] = {
+            "titre": nom, "contenu": description, "dossier": str(dossier),
+        }
+        db_save(data)
     print(f"Projet créé : {dossier}")
 
 
@@ -360,19 +416,35 @@ def cmd_casquette(nom: str, description: str) -> None:
         f"# Casquette : {nom}\n\n## Responsabilités\n{description}\n\n## Notes\n- \n",
         encoding="utf-8",
     )
-    data = db_load()
-    cle = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
-    data.setdefault("casquettes", {})[cle] = {
-        "titre": nom, "contenu": description, "dossier": str(dossier),
-    }
-    db_save(data)
+    with db_lock():
+        data = db_load()
+        cle = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        data.setdefault("casquettes", {})[cle] = {
+            "titre": nom, "contenu": description, "dossier": str(dossier),
+        }
+        db_save(data)
     print(f"Casquette créée : {dossier}")
 
 
+def list_instances() -> None:
+    """Liste les instances connues : l'instance par défaut + les instances nommées."""
+    print("Instance par défaut : ~/workspace + ~/db")
+    if INSTANCE_ROOT.exists():
+        for d in sorted(INSTANCE_ROOT.iterdir()):
+            if d.is_dir():
+                print(f"  - {d.name}  ({d / 'workspace'} + {d / 'db'})")
+
+
 def install_cron(frequence: str = "0 * * * *") -> None:
-    """Planifie l'ingestion automatique (commande auto) via crontab."""
+    """Planifie l'ingestion automatique (commande auto) via crontab.
+
+    Une tâche cron par instance : la ligne contient « --instance <nom> »
+    pour une instance nommée, et logue dans le db/ de cette instance.
+    """
     script = Path(__file__).resolve()
-    ligne = (f"{frequence} cd {Path.home()} && python3 {script} auto "
+    opt = f" --instance {INSTANCE}" if INSTANCE else ""
+    marqueur = f"launch_inference.py{opt} auto"
+    ligne = (f"{frequence} cd {Path.home()} && python3 {script}{opt} auto "
              f">> {DB_DIR}/auto.log 2>&1")
     try:
         actuel = subprocess.run(
@@ -380,10 +452,10 @@ def install_cron(frequence: str = "0 * * * *") -> None:
         ).stdout
     except FileNotFoundError:
         sys.exit("crontab n'est pas disponible sur ce système.")
-    if "launch_inference.py auto" in actuel:
-        print("La tâche cron est déjà installée :")
+    if marqueur in actuel:
+        print(f"La tâche cron de l'instance {INSTANCE or 'par défaut'} est déjà installée :")
         for l in actuel.splitlines():
-            if "launch_inference.py auto" in l:
+            if marqueur in l:
                 print(f"  {l}")
         return
     subprocess.run(["crontab", "-"], input=actuel + ligne + "\n",
@@ -396,38 +468,53 @@ def usage() -> None:
 
 
 def main(argv: list[str]) -> None:
-    if len(argv) < 2:
+    args = list(argv)
+    # Option globale : --instance <nom> (ou -i <nom>, ou variable d'env
+    # LAUNCH_INFERENCE_INSTANCE). Peut apparaître avant la commande.
+    nom = os.environ.get("LAUNCH_INFERENCE_INSTANCE")
+    for opt in ("--instance", "-i"):
+        if opt in args:
+            i = args.index(opt)
+            if i + 1 >= len(args):
+                sys.exit(f"{opt} attend un nom d'instance")
+            nom = args[i + 1]
+            del args[i:i + 2]
+            break
+    configure_instance(nom)
+    if len(args) < 2:
         usage()
         return
-    cmd = argv[1]
+    cmd = args[1]
     if cmd in ("help", "/help", "-h", "--help"):
         usage()
         return
     if cmd == "init":
         init()
-    elif cmd == "note" and len(argv) >= 5:
-        note(argv[2], argv[3], " ".join(argv[4:]))
+    elif cmd == "instances":
+        list_instances()
+    elif cmd == "note" and len(args) >= 5:
+        note(args[2], args[3], " ".join(args[4:]))
     elif cmd == "list":
         list_notes()
-    elif cmd == "branche" and len(argv) >= 3:
-        parent = argv[3] if len(argv) > 4 else "casquettes"
-        branche(argv[2], parent)
-    elif cmd == "db" and len(argv) >= 3 and argv[2] == "put" and len(argv) >= 6:
-        db_write(argv[3], argv[4], " ".join(argv[5:]))
-    elif cmd == "db" and len(argv) >= 3 and argv[2] == "get":
-        db_read(argv[3] if len(argv) > 3 else None)
-    elif cmd == "url" and len(argv) >= 3:
-        url_add(argv[2], argv[3] if len(argv) > 3 else "contexte")
+    elif cmd == "branche" and len(args) >= 3:
+        parent = args[3] if len(args) > 4 else "casquettes"
+        branche(args[2], parent)
+    elif cmd == "db" and len(args) >= 3 and args[2] == "put" and len(args) >= 6:
+        db_write(args[3], args[4], " ".join(args[5:]))
+    elif cmd == "db" and len(args) >= 3 and args[2] == "get":
+        db_read(args[3] if len(args) > 3 else None)
+    elif cmd == "url" and len(args) >= 3:
+        url_add(args[2], args[3] if len(args) > 3 else "contexte")
     elif cmd == "auto":
         auto_ingest()
     elif cmd == "install-cron":
-        install_cron(argv[2] if len(argv) > 2 else "0 * * * *")
-    elif cmd == "inbox" and len(argv) >= 3:
-        cmd_inbox(" ".join(argv[3:]) if argv[2] != "list" else None)
-    elif cmd == "projet" and len(argv) >= 4:
-        cmd_projet(argv[2], " ".join(argv[3:]))
-    elif cmd == "casquette" and len(argv) >= 4:
-        cmd_casquette(argv[2], " ".join(argv[3:]))
+        install_cron(args[2] if len(args) > 2 else "0 * * * *")
+    elif cmd == "inbox" and len(args) >= 3:
+        cmd_inbox(" ".join(args[3:]) if args[2] != "list" else None)
+    elif cmd == "projet" and len(args) >= 4:
+        cmd_projet(args[2], " ".join(args[3:]))
+    elif cmd == "casquette" and len(args) >= 4:
+        cmd_casquette(args[2], " ".join(args[3:]))
     else:
         usage()
 
