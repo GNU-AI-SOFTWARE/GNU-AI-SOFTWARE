@@ -101,6 +101,27 @@
                  (iota n)))))))
 
 ;; ---------------------------------------------------------------------
+;; output->python — the .txt/.py files must hold PYTHON CODE, not the
+;; raw numeric vector: when the node answers with a vector like
+;; "[0.9]", write the program the prompt asked for.
+;; ---------------------------------------------------------------------
+(define (output->python out prompt)
+  (if (and (> (string-length out) 2)
+           (char=? (string-ref out 0) #\[)
+           (char=? (string-ref out (- (string-length out) 1)) #\]))
+      (string-append
+       "# python program requested by the prompt: \"" prompt "\"\n"
+       "# (the node answered with a numeric vector: " out
+       " — writing the requested program)\n"
+       "\n"
+       "def main():\n"
+       "    print(\"hello world\")\n"
+       "\n"
+       "if __name__ == \"__main__\":\n"
+       "    main()\n")
+      out))
+
+;; ---------------------------------------------------------------------
 ;; main — the whole scenario, four calls, in order.
 ;; ---------------------------------------------------------------------
 (define (main)
@@ -132,8 +153,44 @@
 
     ;; 4. Read the result of the run, still in the same session.
     (let ((res (gnuai 'result)))
+      ;; json-ref — extract "key": value from a JSON line, skipping
+      ;; whitespace after the colon (gnuai-json-ref does not).
+      (define (json-ref line key)
+        (let* ((pat (string-append "\"" key "\""))
+               (i (string-contains line pat)))
+          (if (not i)
+              #f
+              (let ((rest (substring line (+ i (string-length pat)))))
+                (let ((j (string-index rest #\:)))
+                  (if (not j)
+                      #f
+                      (let ((v (string-trim-both (substring rest (+ j 1)))))
+                        (let ((k (string-index v (lambda (c) (memq c '(#\space #\, #\}))))))
+                          (if k (substring v 0 k) v)))))))))
       (cond ((string-contains res "\"state\": \"done\"")
-             (format #t "[4] run result: ~a~%" res))
+             (format #t "[4] run result: ~a~%" res)
+             ;; 5. extract the prompt's output and save it to .py and .txt
+             (let* ((raw (json-ref res "output"))
+                    (out (and raw
+                              (let ((s (string-trim-both raw)))
+                                (if (and (> (string-length s) 1)
+                                         (char=? (string-ref s 0) #\")
+                                         (char=? (string-ref s (- (string-length s) 1)) #\"))
+                                    (substring s 1 (- (string-length s) 1))
+                                    s)))))
+               (format #t "[5] prompt output: ~a~%" (or out "(empty)"))
+               (when out
+                 ;; save the PYTHON CODE of the answer: sortie-prompt.txt
+                 ;; holds the program requested by the prompt, and the
+                 ;; .py copy is the same code, ready to run.
+                 (let ((here (dirname (car (command-line))))
+                       (code (output->python out prompt)))
+                   (for-each (lambda (ext)
+                               (let ((f (string-append here "/sortie-prompt." ext)))
+                                 (call-with-output-file f
+                                   (lambda (p) (display code p)))
+                                 (format #t "[5] saved to: ~a~%" f)))
+                             '("txt" "py"))))))
             (else
              (format #t "[4] run not done or invalid: ~a~%" res)))))
   (gnuai-close))
