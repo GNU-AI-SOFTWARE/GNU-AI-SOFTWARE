@@ -1,23 +1,43 @@
-;;; gnuai.scm — client Scheme (R7RS) pour scripter GNU AI.
+;;; gnuai.scm — a Scheme (R7RS) client to script GNU AI.
 ;;;
 ;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;; SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 ;;;
-;;; Chaque appel est UNE S-expression écrite sur le nœud /orchestrate
-;;; (ou /db), UNE ligne JSON lue en retour :
+;;; ---------------------------------------------------------------------
+;;;  DEVELOPER'S NOTE (Delannoy style, in English)
+;;; ---------------------------------------------------------------------
+;;;  Role of this file: the TRANSPORT LAYER of the example.  It hides
+;;;  the file/pipe mechanics behind three tiny functions, so that the
+;;;  rest of the program can speak pure Scheme:
 ;;;
-;;;   (gnuai-open "/orchestrate")          ; nœud monté (Hurd)
-;;;   (gnuai-open "…/orchestrator-translator --instances dir:/tmp/w --storage mem")
-;;;                                        ; binaire de vérification (host POSIX)
-;;;   (gnuai 'status)                     => "{\"run_id\": 0, ...}"
-;;;   (gnuai '(spec "r7rs"))              => "{\"command\": \"spec\", ...}"
-;;;   (gnuai '(run #:instances 1 #:topologies ("2,4,1") #:input (0.5 0.3)
-;;;                #:aggregate 'mean))
-;;;   (gnuai 'result)
+;;;    (gnuai-open "/orchestrate")     ; or the verification binary
+;;;    (gnuai 'status)                => "{\"run_id\": 0, ...}"
+;;;    (gnuai '(spec "r7rs"))           => "{\"command\": \"spec\", ...}"
+;;;    (gnuai '(run #:instances 1 #:topologies ("2,4,1")
+;;;                 #:input (0.5 0.3) #:aggregate 'mean))
+;;;    (gnuai 'result)
+;;;    (gnuai-close)
 ;;;
-;;; Les mots-clés sont les keywords R7RS '#:' (mêmes noms que le JSON),
-;;; les structures de contrôle usuelles (if cond when unless let let*
-;;; map for-each lambda define) pilotent naturellement les appels.
+;;;  Protocol reminder (the whole point of GNU AI being scriptable):
+;;;  ONE S-expression written on the node, ONE JSON line read back.
+;;;  The node /orchestrate and the node /db both speak this line
+;;;  protocol; the same engine also runs on plain standard streams as
+;;;  the verification binary, which is what makes the test suite — and
+;;;  this example — runnable on any POSIX host, without Hurd.
+;;;
+;;;  Two transports are supported:
+;;;    - the mounted node (Hurd): TARGET is a path such as
+;;;      "/orchestrate"; the file is opened read+write;
+;;;    - the verification binary (any POSIX host): TARGET is an
+;;;      executable path, optionally followed by arguments; a
+;;;      persistent bidirectional pipe is opened instead.
+;;;
+;;;  Important detail: the pipe is switched to LINE buffering
+;;;  (setvbuf 'line) so that each written line is flushed immediately
+;;;  and each answer line can be read right away — without this, the
+;;;  reader would block on a full buffer and the conversation would
+;;;  deadlock.
+;;; ---------------------------------------------------------------------
 
 (define-module (gnuai)
   #:use-module (ice-9 popen)
@@ -25,26 +45,30 @@
   #:use-module (ice-9 format)
   #:export (gnuai-open gnuai-close gnuai gnuai-json-ref))
 
-(define *gnuai-port* #f)
-(define *gnuai-node-mode* #f)
+(define *gnuai-port* #f)               ; the transport port, or #f
+(define *gnuai-node-mode* #f)          ; #t = mounted node, #f = pipe
 
-;; Ouvre le transport.  Si TARGET est un exécutable (ou une commande
-;; contenant un espace), un processus persistant est lancé (mode
-;; vérification stdio) ; sinon TARGET est un chemin de nœud monté
-;; (/orchestrate, /db) ouvert en lecture+écriture.
+;; ---------------------------------------------------------------------
+;; gnuai-open — open the transport described by TARGET.
+;; A target that is executable (access? X_OK) or that contains a
+;; space (a command with arguments) is run as a persistent subprocess;
+;; anything else is treated as a mounted node path.
+;; ---------------------------------------------------------------------
 (define (gnuai-open target)
   (close-port-if-open)
-  (if (or (access? target X_OK)             ; exécutable -> processus stdio
-          (string-any #\space target))     ; ou commande avec arguments
+  (if (or (access? target X_OK)
+          (string-any #\space target))
       (begin
         (set! *gnuai-port* (open-input-output-pipe target))
         (set! *gnuai-node-mode* #f))
       (begin
         (set! *gnuai-port* (open-file target "r+"))
         (set! *gnuai-node-mode* #t)))
-  (setvbuf *gnuai-port* 'line)             ; une ligne écrite = une ligne lue
+  (setvbuf *gnuai-port* 'line)          ; one line written = one line read
   *gnuai-port*)
 
+;; Close the transport if it is still open; never raise if the
+;; other end already went away (hence the catch).
 (define (close-port-if-open)
   (when *gnuai-port*
     (catch #t
@@ -55,22 +79,31 @@
 (define (gnuai-close)
   (close-port-if-open))
 
-;; Envoie UNE S-expression (la sérialise en ligne) et lit UNE ligne
-;; de réponse JSON.  FORM est une forme Scheme quotée ou non.
+;; ---------------------------------------------------------------------
+;; gnuai — send ONE form, read ONE JSON answer line.
+;; A bare symbol such as 'status is sent as the list (status), because
+;; the node protocol expects a parenthesized command.  The form is
+;; serialized with ~s (write), which produces standard R7RS syntax:
+;; keywords print as #:name, lists as (a b c), strings quoted — all
+;; of which the C reader (src/scheme.c) understands.
+;; ---------------------------------------------------------------------
 (define (gnuai form)
   (unless *gnuai-port*
-    (error "gnuai: transport non ouvert — (gnuai-open \"/orchestrate\") d'abord"))
+    (error "gnuai: transport not open — call (gnuai-open \"/orchestrate\") first"))
   (let ((line (format #f "~s" (if (symbol? form) (list form) form))))
     (display line *gnuai-port*)
     (newline *gnuai-port*)
-    (force-output *gnuai-port*)
+    (force-output *gnuai-port*)         ; push the line NOW
     (let ((resp (read-line *gnuai-port*)))
       (if (eof-object? resp)
           "{\"invalid\": \"eof\"}"
           resp))))
 
-;; Lecture assistée : extrait la valeur d'une clé "clé": dans la ligne
-;; JSON (recherche textuelle simple, sans parser JSON complet).
+;; ---------------------------------------------------------------------
+;; gnuai-json-ref — small helper to fish one "key": out of a JSON line
+;; with plain string search (no full JSON parser needed for a demo).
+;; Returns the raw value text, or #f when the key is absent.
+;; ---------------------------------------------------------------------
 (define (gnuai-json-ref line key)
   (let* ((pat (string-append "\"" key "\""))
          (i (string-contains line pat)))
