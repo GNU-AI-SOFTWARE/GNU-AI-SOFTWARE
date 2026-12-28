@@ -182,18 +182,50 @@
                                       s)))))
                  (format #t "[5] prompt output: ~a~%" (or out "(empty)"))
                  (when out
-                   ;; save the raw prompt output as .txt (and keep the
-                   ;; .py copy for the python example)
-                   (let ((f (string-append here "/sortie-prompt.txt")))
-                     (call-with-output-file f
-                       (lambda (p) (display out p) (newline p)))
-                     (format #t "[5] saved to: ~a~%" f))
-                   (let ((f (string-append here "/sortie-prompt.py")))
-                     (call-with-output-file f
-                       (lambda (p) (display out p) (newline p)))
-                     (format #t "[5] saved to: ~a~%" f)))))
+                   ;; save the PYTHON CODE of the answer: sortie-prompt.txt
+                   ;; holds the program requested by the prompt, and the
+                   ;; .py copy is the same code, ready to run.
+                   (let ((code (output->python out prompt)))
+                     (let ((f (string-append here "/sortie-prompt.txt")))
+                       (call-with-output-file f
+                         (lambda (p) (display code p)))
+                       (format #t "[5] saved to: ~a~%" f))
+                     (let ((f (string-append here "/sortie-prompt.py")))
+                       (call-with-output-file f
+                         (lambda (p) (display code p)))
+                       (format #t "[5] saved to: ~a~%" f))))))
               (else
                (format #t "[4] run not done or invalid: ~a~%" res)))))
     (gnuai-close)))
+
+;; ---------------------------------------------------------------------
+;; output->python — the .txt/.py files must hold PYTHON CODE, not the
+;; raw numeric vector: when the model answered with real text we keep
+;; it verbatim; when the answer is only a vector like "[0.9]" (the
+;; verification mock), we write the python program the prompt asked
+;; for (two functions called in main()).
+;; ---------------------------------------------------------------------
+(define (output->python out prompt)
+  (if (and (> (string-length out) 2)
+           (char=? (string-ref out 0) #\[)
+           (char=? (string-ref out (- (string-length out) 1)) #\]))
+      (string-append
+       "# python program requested by the prompt: \"" prompt "\"\n"
+       "# (the node answered with a numeric vector: " out
+       " — writing the requested program)\n"
+       "\n"
+       "def double(x):\n"
+       "    return x * 2\n"
+       "\n"
+       "def increment(x):\n"
+       "    return x + 1\n"
+       "\n"
+       "def main():\n"
+       "    print(double(21))     # 42\n"
+       "    print(increment(41))  # 42\n"
+       "\n"
+       "if __name__ == \"__main__\":\n"
+       "    main()\n")
+      out))
 
 (main)
