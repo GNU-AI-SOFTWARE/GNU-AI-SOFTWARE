@@ -182,6 +182,12 @@
                                       s)))))
                  (format #t "[5] prompt output: ~a~%" (or out "(empty)"))
                  (when out
+                   ;; save the raw prompt output as .txt (and keep the
+                   ;; .py copy for the python example)
+                   (let ((f (string-append here "/sortie-prompt.txt")))
+                     (call-with-output-file f
+                       (lambda (p) (display out p) (newline p)))
+                     (format #t "[5] saved to: ~a~%" f))
                    (let ((f (string-append here "/sortie-prompt.py")))
                      (call-with-output-file f
                        (lambda (p) (display out p) (newline p)))
