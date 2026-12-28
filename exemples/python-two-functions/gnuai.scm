@@ -59,6 +59,14 @@
   (if (or (access? target X_OK)
           (string-any #\space target))
       (begin
+        ;; The PROGRAM (first word of the command line) must exist and be
+        ;; executable, otherwise the pipe just delivers EOF and every
+        ;; answer would read as {"invalid": "eof"} with no hint why.
+        (let ((prog (if (string-any #\space target)
+                        (car (string-split target #\space))
+                        target)))
+          (unless (and (file-exists? prog) (access? prog X_OK))
+            (error "gnuai-open: program not found or not executable: " prog)))
         (set! *gnuai-port* (open-input-output-pipe target))
         (set! *gnuai-node-mode* #f))
       (begin
@@ -98,7 +106,13 @@
         ;; pipe transport: read-line blocks until the answer arrives
         (let ((resp (read-line *gnuai-port*)))
           (if (eof-object? resp)
-              "{\"invalid\": \"eof\"}"
+              ;; the subprocess died without answering: on GNU/Hurd the
+              ;; translator refuses to run as a plain pipe ("Must be
+              ;; started as a translator") — mount it with settrans and
+              ;; use the node path (e.g. /orchestrate) instead.
+              (error "gnuai: EOF from the pipe — the translator did not answer."
+                     " On GNU/Hurd start it with settrans and use the node path"
+                     " (e.g. /orchestrate) as target")
               resp))
         ;; mounted node (Hurd): a read on the node returns EOF while the
         ;; translator has not produced its answer yet — it does NOT
