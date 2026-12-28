@@ -1,37 +1,37 @@
-# Ingestion HuggingFace COMPLÈTE — 2026-12-20 (avec surveillance RAM)
+# COMPLETE HuggingFace ingestion — 2026-12-20 (with RAM monitoring)
 
-Corpus : `Salesforce/wikitext` (wikitext-2-raw-v1 + wikitext-103-raw-v1, tous splits).
+Corpus: `Salesforce/wikitext` (wikitext-2-raw-v1 + wikitext-103-raw-v1, all splits).
 
-## Résultat
+## Result
 
-- **977 864 enregistrements uniques** (dédup par SHA-256) dans
-  `~/db/hf/training.jsonl` (709 Mo, JSONL streamé, 1 par ligne).
-- ~1,85 M de lignes lues dans les parquet (2 shards train de 900 675 + val/test).
-- Parquet conservés en cache : `~/db/hf/parquet/…` (~325 Mo).
+- **977 864 unique records** (SHA-256 dedup) in
+  `~/db/hf/training.jsonl` (709 MiB, streamed JSONL, 1 per line).
+- ~1.85 M lines read from the parquets (2 train shards of 900 675 + val/test).
+- Parquets kept in cache: `~/db/hf/parquet/…` (~325 MiB).
 
-## Surveillance RAM (moniteur toutes les 5 s, log `~/db/hf/ram.log`)
+## RAM monitoring (monitor every 5 s, log `~/db/hf/ram.log`)
 
-| Métrique | Valeur |
+| Metric | Value |
 |---|---|
-| RSS processus (pic) | **374 Mo (4,8 %)** |
-| MemAvailable min | **5 126 Mo** (max 5 555) |
-| Alertes RAM < 500 Mo | **0** |
+| Process RSS (peak) | **374 MiB (4.8%)** |
+| MemAvailable min | **5 126 MiB** (max 5 555) |
+| RAM alerts < 500 MiB | **0** |
 
-Le store JSONL append-only + set de checksums borne la mémoire : aucun OOM,
-contrairement à l'approche JSON-entier (voir `reviews/oom-host-debug-2026-12-20.md`).
+The append-only JSONL store + checksum set bounds memory: no OOM,
+unlike the whole-JSON approach (see `reviews/oom-host-debug-2026-12-20.md`).
 
-## Reproductibilité
+## Reproducibility
 
-`scripts/hf_ingest_all.py` — reprisable (fichier `.seen`), re-télécharge
-automatiquement un parquet corrompu (validation magic bytes pyarrow).
+`scripts/hf_ingest_all.py` — resumable (`.seen` file), automatically re-downloads
+a corrupted parquet (pyarrow magic bytes validation).
 
-## Chargement dans la VM Hurd (2026-12-20)
+## Loading into the Hurd VM (2026-12-20)
 
-- `training.jsonl.gz` (247 Mo, gzip -9) transféré dans la VM :
-  `/root/db/hf/training.jsonl.gz` — **intégrité vérifiée** (`gzip -t` OK) et
-  **977 864 lignes confirmées** en streaming (`zcat | wc -l`, sans décompression
-  sur disque pour ne pas saturer le FS Hurd de 3 Go).
-- Source enregistrée dans `/root/db/urls.txt`.
-- Note : la VM (copie CI fraîche) n'a plus PostgreSQL installé ; le miroir SQL
-  du `/db` pourra être rejoué quand le paquet sera réinstallé. Les données
-  d'entraînement sont bien présentes et lisibles dans la VM.
+- `training.jsonl.gz` (247 MiB, gzip -9) transferred into the VM:
+  `/root/db/hf/training.jsonl.gz` — **integrity verified** (`gzip -t` OK) and
+  **977 864 lines confirmed** in streaming (`zcat | wc -l`, without decompressing
+  to disk so as not to saturate the 3 GiB Hurd FS).
+- Source recorded in `/root/db/urls.txt`.
+- Note: the VM (fresh CI copy) no longer has PostgreSQL installed; the SQL mirror
+  of `/db` can be replayed once the package is reinstalled. The training data
+  is present and readable in the VM.

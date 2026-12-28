@@ -1,19 +1,19 @@
-# Tests — Simd Optimizer Avx (équipe pqc-team)
+# Tests — Simd Optimizer Avx (team pqc-team)
 
-Agent source : `.opencode/agents/pqc-team/simd-optimizer-avx.md`
+Agent source: `.opencode/agents/pqc-team/simd-optimizer-avx.md`
 
-## Cas de test
+## Test cases
 
-1. **SIMD** : accélération mesurée (AVX2/AVX-512/NEON) vs scalaire (speedup > 4x)
-2. **Correction** : résultats SIMD == scalaire (bit-exact) sur 1M vecteurs
+1. **SIMD**: measured speedup (AVX2/AVX-512/NEON) vs scalar (speedup > 4x)
+2. **Correctness**: SIMD results == scalar (bit-exact) on 1M vectors
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

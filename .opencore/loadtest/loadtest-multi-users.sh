@@ -1,8 +1,8 @@
 #!/bin/bash
-# Test de montée en charge multi-utilisateurs — GNU AI workspace
-# N utilisateurs (défaut 30) créés sur l'hôte, chacun exécute en parallèle :
+# Multi-user load test — GNU AI workspace
+# N users (default 30) created on the host, each runs in parallel:
 #   launch_inference.py init + inbox + db put + db get
-# M écritures /db concurrentes dans la VM Hurd (défaut 20).
+# M concurrent /db writes in the Hurd VM (default 20).
 set -u
 N=${1:-30}
 M=${2:-20}

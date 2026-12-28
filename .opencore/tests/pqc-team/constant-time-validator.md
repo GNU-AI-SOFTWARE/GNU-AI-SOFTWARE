@@ -1,19 +1,19 @@
-# Tests — Constant Time Validator (équipe pqc-team)
+# Tests — Constant Time Validator (team pqc-team)
 
-Agent source : `.opencode/agents/pqc-team/constant-time-validator.md`
+Agent source: `.opencode/agents/pqc-team/constant-time-validator.md`
 
-## Cas de test
+## Test cases
 
-1. **Validation constant-time** : pas de branche dépendant du secret (dudect/ct-grind)
-2. **Tous les algorithmes PQC passent la validation** :
+1. **Constant-time validation**: no branch depending on the secret (dudect/ct-grind)
+2. **All PQC algorithms pass validation**:
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

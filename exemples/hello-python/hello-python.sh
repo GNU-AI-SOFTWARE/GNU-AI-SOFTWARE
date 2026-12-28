@@ -2,31 +2,31 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 #
-# hello-python.sh — EXEMPLE d'APPEL CONDITIONNEL sur /orchestrate :
-# écrire un "hello world" en Python avec GNU AI, avec entraînement
-# préalable sur différentes sources HuggingFace quand aucun modèle
-# entraîné n'est disponible.
+# hello-python.sh — EXAMPLE of a CONDITIONAL CALL on /orchestrate :
+# write a "hello world" in Python with GNU AI, with prior training
+# on different HuggingFace sources when no trained model
+# is available.
 #
-# Chaque étape est UNE commande JSON écrite sur le nœud, UNE ligne
-# JSON lue en retour (le protocole scriptable de GNU AI) :
+# Each step is ONE JSON command written to the node, ONE line
+# JSON read back (the scriptable protocol of GNU AI) :
 #
-#   1. {"command": "status"}                -> la flotte répond ?
-#   2. SI un modèle .nn est donné/trouvé   -> charger le modèle sur /llm1
-#      SINON                                 -> branche entraînement :
-#                                             lancer train-hf.sh (3 sources
-#                                             HuggingFace), puis re-run
-#   3. run : vecteur du prompt "hello world python" soumis à la flotte
-#   4. {"command": "result"}                -> la réponse du run
+#   1. {"command": "status"}                -> is the fleet answering ?
+#   2. IF a .nn model is given/found     -> load the model on /llm1
+#      ELSE                                  -> training branch :
+#                                             run train-hf.sh (3 sources
+#                                             HuggingFace), then re-run
+#   3. run : vector of the "hello world python" prompt submitted to the fleet
+#   4. {"command": "result"}                -> the run's answer
 #
 # Usage:
-#   # mode vérification (tout host POSIX, sans Hurd ni PostgreSQL) :
-#   sh hello-python.sh /chemin/orchestrator-translator [model.nn]
+#   # verification mode (any POSIX host, without Hurd or PostgreSQL) :
+#   sh hello-python.sh /path/orchestrator-translator [model.nn]
 #
-#   # mode Hurd (translator monté) :
+#   # Hurd mode (translator mounted) :
 #   sh hello-python.sh /orchestrate [model.nn]
 #
-# Variables d'environnement : PROMPT (défaut "ecris un hello world en python"),
-# TOPOLOGY (défaut "10,20,5"), N_IN (défaut 10).
+# Environment variables : PROMPT (default "ecris un hello world en python"),
+# TOPOLOGY (default "10,20,5"), N_IN (default 10).
 
 set -u
 
@@ -39,9 +39,9 @@ N_IN="${N_IN:-10}"
 
 say() { printf '%s\n' "$*"; }
 
-# --- Le transport : binaire de vérification (stdio) ou nœud /orchestrate ---
-# Un binaire exécutable en argument 1 = mode vérification (host POSIX) :
-# une ligne JSON sur stdin, une ligne JSON sur stdout — le même moteur.
+# --- The transport : verification binary (stdio) or /orchestrate node ---
+# An executable binary as argument 1 = verification mode (POSIX host) :
+# one JSON line on stdin, one JSON line on stdout — the same engine.
 if [ -x "$NODE" ]; then
     MODE=repl
     ORC_BIN="$NODE"
@@ -49,18 +49,18 @@ if [ -x "$NODE" ]; then
     trap 'rm -rf "$WORK"' EXIT INT TERM
     : > "$WORK/llm1.in"
     printf 'Output:\n[0]: 0.9\n' > "$WORK/llm1.out"
-    orc() {  # orc '{"command": ...}' -> une ligne de réponse
+    orc() {  # orc '{"command": ...}' -> one response line
         printf '%s\n' "$1" | "$ORC_BIN" --instances "dir:$WORK" --storage mem 2>/dev/null
     }
 else
     MODE=node
-    orc() {  # orc '{"command": ...}' -> écrit sur le nœud, lit la réponse
+    orc() {  # orc '{"command": ...}' -> writes to the node, reads the answer
         printf '%s\n' "$1" > "$NODE"
         cat "$NODE"
     }
 fi
 
-# --- 1. Appel conditionnel n°1 : la flotte répond-elle ? -------------------
+# --- 1. Conditional call n°1 : is the fleet answering ? ---------------------
 R=$(orc '{"command": "status"}')
 case "$R" in
     *'"run_id"'*|*'"instances"'*)
@@ -69,9 +69,9 @@ case "$R" in
         say "[1] status invalide ($R) — on continue quand même en mode run" ;;
 esac
 
-# --- 2. Appel conditionnel n°2 : modèle entraîné disponible ? ------------
-# En mode nœud Hurd, le modèle se charge sur /llm1 par une commande texte.
-# En mode vérification, le run fonctionne sans modèle (forward du vecteur).
+# --- 2. Conditional call n°2 : trained model available ? ------------------
+# In Hurd node mode, the model is loaded on /llm1 via a text command.
+# In verification mode, the run works without a model (vector forward).
 NEED_TRAIN=0
 if [ -n "$MODEL" ] && [ -f "$MODEL" ]; then
     say "[2] modèle trouvé : $MODEL — chargement sur /llm1"
@@ -90,17 +90,17 @@ if [ "$NEED_TRAIN" = 1 ]; then
     fi
 fi
 
-# --- 3. Le run "hello world python" : vecteur du prompt ---------------------
+# --- 3. The "hello world python" run : prompt vector ----------------------
 VEC=$(python3 "$HERE/prompt2vec.py" "$PROMPT" "$N_IN")
 say "[3] prompt : \"$PROMPT\""
 say "    vecteur ($N_IN) : $VEC"
 RUN_CMD="{\"instances\": 1, \"topologies\": [\"$TOPOLOGY\"], \"input\": $VEC, \"aggregate\": \"mean\"}"
 
-# --- 4. Lecture conditionnelle du résultat ----------------------------------
-# Sur le nœud monté (/orchestrate), l'état persiste entre les écritures :
-# run puis result sont deux appels séparés.  En mode vérification (binaire
-# stdio), chaque processus est neuf : run + result partent dans la MÊME
-# session, en deux lignes du même pipe.
+# --- 4. Conditional read of the result --------------------------------------
+# On the mounted node (/orchestrate), the state persists between writes :
+# run then result are two separate calls.  In verification mode (binary
+# stdio), each process is new : run + result go in the SAME
+# session, as two lines of the same pipe.
 if [ "$MODE" = repl ]; then
     R=$(printf '%s\n%s\n' "$RUN_CMD" '{"command": "result"}' \
         | "$ORC_BIN" --instances "dir:$WORK" --storage mem 2>/dev/null)

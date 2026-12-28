@@ -1,19 +1,19 @@
-# Tests — Chaos Engineer (équipe verification-team)
+# Tests — Chaos Engineer (team verification-team)
 
-Agent source : `.opencode/agents/verification-team/chaos-engineer.md`
+Agent source: `.opencode/agents/verification-team/chaos-engineer.md`
 
-## Cas de test
+## Test cases
 
-1. **Chaos** : tuer 30% des processus/VM aléatoirement, système se rétablit
-2. **Test de résilience** : MTTR < 5 min après panne injectée
+1. **Chaos**: randomly kill 30% of processes/VMs, system recovers
+2. **Resilience test**: MTTR < 5 min after injected failure
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

@@ -2,23 +2,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 #
-# train-hf.sh — entraîne un modèle GNU AI (.nn) sur PLUSIEURS sources
-# HuggingFace différentes, puis le charge sur /llm1 :
+# train-hf.sh — train a GNU AI model (.nn) on SEVERAL
+# different HuggingFace sources, then load it on /llm1 :
 #
-#   1. code Python      : hf://datasets/iamtarun/python_code_instructions_18k_alpaca
-#   2. général anglais  : hf://datasets/llamafactory/tiny-supervised-dataset
-#   3. français         : hf://datasets/kloodia/alpaca_french
+#   1. Python code      : hf://datasets/iamtarun/python_code_instructions_18k_alpaca
+#   2. general English  : hf://datasets/llamafactory/tiny-supervised-dataset
+#   3. french           : hf://datasets/kloodia/alpaca_french
 #
-# Chaque source est téléchargée en NDJSON (source_url/content/checksum),
-# ingérée dans /db (table training_data, dédupliquée par SHA-256), puis
-# un seul modèle est entraîné sur l'ensemble fusionné.
+# Each source is downloaded as NDJSON (source_url/content/checksum),
+# ingested into /db (table training_data, deduplicated by SHA-256), then
+# a single model is trained on the merged set.
 #
-# Usage (hôte avec PostgreSQL GNU AI disponible) :
+# Usage (host with PostgreSQL GNU AI available) :
 #   sh train-hf.sh                     # 3 sources, 100 epochs
 #   EPOCHS=300 MODEL_OUT=/tmp/m.nn sh train-hf.sh
 #
-# Reprend scripts/train-from-hf.sh (download-python / download /
-# download-fr / ingest / train / load) — voir son en-tête pour le détail.
+# Reuses scripts/train-from-hf.sh (download-python / download /
+# download-fr / ingest / train / load) — see its header for details.
 
 set -u
 
@@ -37,8 +37,8 @@ say() { printf '%s\n' "$*"; }
 [ -x "$TRAIN_FROM_HF" ] || { say "train-from-hf.sh introuvable: $TRAIN_FROM_HF"; exit 1; }
 say "répertoire de travail : $WORK"
 
-# --- 1. Trois sources HuggingFace différentes -------------------------------
-# (reprise : un fichier déjà présent dans $WORK n'est pas retéléchargé)
+# --- 1. Three different HuggingFace sources -----------------------------------
+# (resume : a file already present in $WORK is not re-downloaded)
 say "[1/4] source python  : iamtarun/python_code_instructions_18k_alpaca"
 [ -s "$WORK/python.ndjson" ] \
     && say "  déjà présent: $WORK/python.ndjson" \
@@ -54,7 +54,7 @@ say "[3/4] source français : kloodia/alpaca_french"
     && say "  déjà présent: $WORK/french.ndjson" \
     || sh "$TRAIN_FROM_HF" download-fr "$WORK/french.ndjson" || say "  (source française ignorée)"
 
-# --- 2. Fusion + ingestion dans /db ------------------------------------------
+# --- 2. Merge + ingestion into /db ---------------------------------------------
 cat "$WORK"/*.ndjson > "$WORK/all.ndjson" 2>/dev/null
 N=$(wc -l < "$WORK/all.ndjson" 2>/dev/null || echo 0)
 say "[4/4] $N paires fusionnées -> ingestion /db + entraînement ($EPOCHS epochs)"

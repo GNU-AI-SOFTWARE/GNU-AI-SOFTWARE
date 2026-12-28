@@ -1,20 +1,20 @@
-# Tests — Memory Allocator Engineer (équipe kernel-team)
+# Tests — Memory Allocator Engineer (team kernel-team)
 
-Agent source : `.opencode/agents/kernel-team/memory-allocator-engineer.md`
+Agent source: `.opencode/agents/kernel-team/memory-allocator-engineer.md`
 
-## Cas de test
+## Test cases
 
-1. **Allocateur** : test de fuite (valgrind/ASan) sur 1M alloc/free
-2. **Fragmentation** : benchmark avant/après libération aléatoire
-3. **ckd_*** : test des débordements d'arithmétique (static_assert + runtime)
+1. **Allocator**: leak test (valgrind/ASan) on 1M alloc/free
+2. **Fragmentation**: benchmark before/after random frees
+3. **ckd_***: arithmetic overflow tests (static_assert + runtime)
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

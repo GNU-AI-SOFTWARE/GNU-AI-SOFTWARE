@@ -3,302 +3,302 @@ SPDX-License-Identifier: GPL-3.0-or-later
 SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 -->
 
-# Prochaines phases — `/orchestrate` et `/entrainement`
+# Next phases — `/orchestrate` and `/entrainement`
 
-> **État d'avancement (2026-11-28, testé sur VM Debian GNU/Hurd)** :
-> - ✅ **A1** livrée : run asynchrone (`{"run_id":N,"state":"submitted"}`),
->   superviseur (1 retry + incidents persistés), `busy` si run actif.
-> - ✅ **B1** livrée : `/entrainement` monte un neurone éphémère sur
->   `/llm1` quand aucun `/llmN` ne répond, et le démonte après.
-> - ✅ **A2** livrée : commandes `fetch` / `fetch_run` de l'orchestrateur
->   (httpfs → archive `training_data` avec SHA-256 → tokenisation 64
->   valeurs → run). La table `incidents` est désormais inscriptible via
->   le protocole `/db` (contrat data-base-translator étendu + tests).
-> - ✅ **B2** livré : `/hf sync` marque les fichiers tronqués (> fenêtre
->   httpfs 64 Kio) avec `http_status=206` au lieu d'un 200 trompeur ;
->   `/hf sync --resume <hf://…> <dir>` saute les URLs déjà en cache
->   (idempotence vérifiée : 133 → 133 lignes au second passage).
-> - 🧠 **Système multi-neuronal 1M** : `MAX_NEURONS_PER_LAYER` plafonné
->   à 65535 (uint16_t, rejet propre au-delà), système de
->   **16 instances × `64,65535` = 1 049 584 neurones** via `/orchestrate`
->   (run done, 16/16 instances OK, ~17 Mo/instance).
-> - ✅ **A1b** livrée : `/orchestrate` passé en **netfs** (nœuds
->   `status`/`result` en lecture POSIX pure, canal de commandes sur la
->   racine). `make check` 5/5 hôte + VM Hurd.
-> - ✅ **A3** livrée : `{"command":"history"}` et
->   `{"command":"replay","run_id":N}` sur `/orchestrate`, lecture
->   `{"select":…}` côté `/db` (contrat étendu, `make check` 4/4).
->   Replay vérifié `match:true` sur VM.
-> - ✅ **B3** livrée : `/entrainement --from FILE [--resume]
->   [--cron "EXPR"]` — ingestion multi-sources idempotente (table
->   `ingest_jobs`), compteurs traités/sautés/doublons/erreurs,
->   entrée crontab + log `/root/.entrainement.log`. Vérifié sur VM :
->   `count(*)` stable au second passage.
-> - ✅ **A4** livrée : score cosinus par instance persisté dans
->   `run_instances.score`, poids d'agrégation appris (EMA 0.7/0.3)
->   versionnés dans `aggregator_state`, `"topologies": "auto"`
->   (top-K de l'historique), commande `{"command":"watch"}`.
-> - ✅ **B4** livrée : `/good` `/bad` notent la dernière réponse
->   `/reply` dans la table `feedback` ; `/entrainement
->   --from-feedback` ré-ingère les exemples « good » (idempotent,
->   SHA-256) et versionne le modèle `.nn` du neurone (hex) dans la
->   table `models`. Vérifié sur VM : `doublons=2` au second run,
->   modèle v1→v3.
-> - 🎉 **Toutes les phases A1b/A3/B3/A4/B4 sont livrées, testées sur
->   VM Debian GNU/Hurd et poussées sur `main`** (2026-11-28).
-> - ✅ **Autolearn** (2026-11-30) : boucle d'auto-apprentissage côté
->   `/orchestrate` — `{"command":"autolearn","enabled":true,
->   "threshold":0.8}` archive les runs confiants dans `training_data`
->   (`autolearn://run-N`, dédup SHA-256). Vérifié avec **32 /llm
->   montés** : run 32 instances done 32/32, `autolearn://run-13`
->   archivé. Voir aussi la **phase 4** du neuron-translator (modèle
->   sparsique 10^12 paramètres, `.nn` v3), les benchmarks VM
->   (`/root/benchmarks/RESULTS.md`) et `/stats` enrichi (flotte
->   /llm1..32). Prochaines phases : `prochaines-phases.md` ;
->   synthèse digeste : `SYNTHESE.md`.
+> **Progress status (2026-11-28, tested on Debian GNU/Hurd VM)** :
+> - ✅ **A1** delivered: asynchronous run (`{"run_id":N,"state":"submitted"}`),
+>   supervisor (1 retry + persisted incidents), `busy` if a run is active.
+> - ✅ **B1** delivered: `/entrainement` mounts an ephemeral neuron on
+>   `/llm1` when no `/llmN` answers, and unmounts it afterwards.
+> - ✅ **A2** delivered: orchestrator commands `fetch` / `fetch_run`
+>   (httpfs → archive `training_data` with SHA-256 → tokenization 64
+>   values → run). The `incidents` table is now writable via
+>   the `/db` protocol (extended data-base-translator contract + tests).
+> - ✅ **B2** delivered: `/hf sync` marks truncated files (> httpfs 64 KiB
+>   window) with `http_status=206` instead of a misleading 200 ;
+>   `/hf sync --resume <hf://…> <dir>` skips URLs already in cache
+>   (idempotence verified: 133 → 133 rows on the second pass).
+> - 🧠 **1M multi-neuron system**: `MAX_NEURONS_PER_LAYER` capped
+>   at 65535 (uint16_t, clean rejection beyond), system of
+>   **16 instances × `64,65535` = 1 049 584 neurons** via `/orchestrate`
+>   (run done, 16/16 instances OK, ~17 MB/instance).
+> - ✅ **A1b** delivered: `/orchestrate` switched to **netfs** (nodes
+>   `status`/`result` in pure POSIX read, command channel on the
+>   root). `make check` 5/5 host + Hurd VM.
+> - ✅ **A3** delivered: `{"command":"history"}` and
+>   `{"command":"replay","run_id":N}` on `/orchestrate`, `{"select":…}`
+>   reading on the `/db` side (extended contract, `make check` 4/4).
+>   Replay verified `match:true` on VM.
+> - ✅ **B3** delivered: `/entrainement --from FILE [--resume]
+>   [--cron "EXPR"]` — idempotent multi-source ingestion (table
+>   `ingest_jobs`), processed/skipped/duplicates/errors counters,
+>   crontab entry + log `/root/.entrainement.log`. Verified on VM :
+>   `count(*)` stable on the second pass.
+> - ✅ **A4** delivered: cosine score per instance persisted in
+>   `run_instances.score`, learned aggregation weights (EMA 0.7/0.3)
+>   versioned in `aggregator_state`, `"topologies": "auto"`
+>   (top-K of the history), command `{"command":"watch"}`.
+> - ✅ **B4** delivered: `/good` `/bad` rate the last `/reply`
+>   in the `feedback` table ; `/entrainement
+>   --from-feedback` re-ingests the « good » examples (idempotent,
+>   SHA-256) and versions the neuron's `.nn` model (hex) in the
+>   `models` table. Verified on VM: `duplicates=2` on the second run,
+>   model v1→v3.
+> - 🎉 **All phases A1b/A3/B3/A4/B4 are delivered, tested on
+>   Debian GNU/Hurd VM and pushed to `main`** (2026-11-28).
+> - ✅ **Autolearn** (2026-11-30): self-learning loop on the
+>   `/orchestrate` side — `{"command":"autolearn","enabled":true,
+>   "threshold":0.8}` archives confident runs into `training_data`
+>   (`autolearn://run-N`, SHA-256 dedup). Verified with **32 /llm
+>   mounted**: run 32 instances done 32/32, `autolearn://run-13`
+>   archived. See also **phase 4** of the neuron-translator (sparse
+>   10^12-parameter model, `.nn` v3), the VM benchmarks
+>   (`/root/benchmarks/RESULTS.md`) and the enriched `/stats` (/llm1..32
+>   fleet). Next phases: `prochaines-phases.md` ;
+>   digest summary: `SYNTHESE.md`.
 
-Proposition de suite, en continuité des `PLAN.md` existants
-(`orchestrator-translator` : phases 0–1 livrées et vérifiées sur
-Debian GNU/Hurd en VM ; `inference-translator` : phases 0–3 livrées,
-`/entrainement` encore au stade script manuel).
+Proposed continuation, in line with the existing `PLAN.md`
+(`orchestrator-translator`: phases 0–1 delivered and verified on
+Debian GNU/Hurd in VM ; `inference-translator`: phases 0–3 delivered,
+`/entrainement` still at manual-script stage).
 
-Chaque phase a un livrable et un critère d'acceptation mesurables.
-
----
-
-## A. `/orchestrate` — prochaines phases
-
-### A1 (ex-phase 2 du PLAN) — Superviseur et exécution asynchrone
-
-- Le `write` d'un descripteur rend la main **immédiatement** (run
-  asynchrone) ; l'exécution continue en arrière-plan.
-- Nœuds `netfs` (contrat gelé en phase 0, SPEC §5 « phase 2+ ») :
-  `/orchestrate/status` (type 2, streaming) et
-  `/orchestrate/result` (type 3), un curseur par lecteur.
-- Timeout de non-réponse par instance, redémarrage, persistance de
-  chaque incident dans la table `incidents`.
-- File d'attente de descripteurs + exécution parallèle de plusieurs
-  tâches, limite de ressources (instances simultanées max).
-- **Livrable** : `/orchestrate` en netfs, supervisor opérationnel.
-- **Acceptation** : `cat /orchestrate/status` reflète l'état pendant
-  un run ; une instance tuée mid-run est remplacée, l'incident est
-  dans `incidents`, le résultat agrégé est rendu malgré tout ;
-  `make check` vert sur Hurd (VM QEMU).
-
-### A2 (ex-phase 3) — Acquisition réseau côté orchestrateur
-
-- Lecture de `/inference/request` (type 1), extraction des URLs.
-- Montage dynamique de `httpfs` sur chaque URL, lecture de
-  `content`/`status`, politique documentée pour les non-200
-  (réessai / saut / abandon).
-- Archivage **avant** usage : chaque contenu va dans
-  `training_data` (URL, statut HTTP, contenu, SHA-256) via `/db`.
-- Tokenisation minimale du contenu en vecteur d'entrée (normalisation,
-  limite 64 valeurs, contrat neuron §2).
-- **Livrable** : chaîne complète prompt → URL → contenu → N neurones
-  → résultat agrégé, pilotée par `/orchestrate` seul.
-- **Acceptation** : démo bout en bout avec une URL 200 et une URL
-  404 volontaire ; les deux traces sont dans `training_data`.
-
-### A3 (ex-phase 4) — Rejouabilité
-
-- `replay <run_id>` : rejoue une exécution depuis les données
-  archivées, réseau coupé, et compare les sorties à l'historique.
-- `history` : performances par topologie depuis `run_instances`.
-- **Acceptation** : `replay` d'un run de A2 sans réseau produit le
-  même résultat agrégé (graine fixée côté neuron).
-
-### A4 (ex-phase 5/7) — Évaluateur et boucle d'amélioration
-
-- Score par instance (accord inter-instances), agrégation pondérée
-  apprise, persistée et versionnée dans PostgreSQL.
-- Sélection automatique de topologies à partir de l'historique.
-- `watch` sur `/orchestrate` : état des instances, compteurs,
-  incidents récents — lecture POSIX pure.
-- **Acceptation** : sur jeu étiqueté, l'agrégation pondérée bat la
-  moyenne uniforme ; `watch` répond sans état global partagé.
+Each phase has a deliverable and a measurable acceptance criterion.
 
 ---
 
-## B. `/entrainement` — prochaines phases
+## A. `/orchestrate` — next phases
 
-### B1 — Autonomie du neurone (corrige le blocage constaté)
+### A1 (ex-phase 2 of the PLAN) — Supervisor and asynchronous execution
 
-Aujourd'hui `/entrainement` échoue avec « aucun neurone monté
-(/llm1..N) » si l'orchestrateur n'est pas actif. Le rendre autonome :
+- The `write` of a descriptor returns **immediately** (asynchronous
+  run) ; execution continues in the background.
+- `netfs` nodes (contract frozen in phase 0, SPEC §5 « phase 2+ ») :
+  `/orchestrate/status` (type 2, streaming) and
+  `/orchestrate/result` (type 3), one cursor per reader.
+- Per-instance no-answer timeout, restart, persistence of
+  each incident in the `incidents` table.
+- Queue of descriptors + parallel execution of several
+  tasks, resource limit (max simultaneous instances).
+- **Deliverable**: `/orchestrate` in netfs, operational supervisor.
+- **Acceptance**: `cat /orchestrate/status` reflects the state during
+  a run ; an instance killed mid-run is replaced, the incident is
+  in `incidents`, the aggregated result is still returned ;
+  `make check` green on Hurd (QEMU VM).
 
-- si aucun `/llm<N>` n'est monté, monter un neurone éphémère sur
-  `/llm1` (topologie par défaut `2,4,1`), le démonter en sortie ;
-- ou option `--neuron-none` : ingestion directe dans `/db` sans
-  passage par le neurone (équivalent à `/hf sync`).
-- **Acceptation** : `/entrainement hf://…` fonctionne hors
-  orchestrateur, en batch, sur la VM Hurd.
+### A2 (ex-phase 3) — Network acquisition on the orchestrator side
 
-### B2 — Ingestion robuste
+- Reading `/inference/request` (type 1), URL extraction.
+- Dynamic mounting of `httpfs` on each URL, reading
+  `content`/`status`, documented policy for non-200
+  (retry / skip / abort).
+- Archiving **before** use: each content goes into
+  `training_data` (URL, HTTP status, content, SHA-256) via `/db`.
+- Minimal tokenization of the content into an input vector (normalization,
+  64-value limit, neuron contract §2).
+- **Deliverable**: complete chain prompt → URL → content → N neurons
+  → aggregated result, driven by `/orchestrate` alone.
+- **Acceptance**: end-to-end demo with a 200 URL and a voluntary
+  404 URL ; both traces are in `training_data`.
 
-- Découper le contenu en extraits (taille max, chevauchement),
-  passer chaque extrait par le neurone (entrée → sortie), écrire
-  `{entrée, sortie}` dans `training_data` **et** le cache NDJSON.
-- Sauter proprement les contenus binaires ou tronqués à la fenêtre
-  httpfs de 64 Kio (les marquer `http_status=206/truncated` plutôt
-  que d'ingérer du bruit).
-- Dédup par checksum (déjà garanti côté `/db`) + compteur
-  `duplicates` remonté dans la sortie de commande.
-- Reprise sur erreur : un fichier en échec ne bloque pas la suite,
-  il est journalisé et resumable (`/entrainement --resume`).
-- **Acceptation** : `/hf sync` d'un dépôt mixte (texte + binaire)
-  ingère 100 % des fichiers texte, marque les binaires, 0 doublon
-  au second passage.
+### A3 (ex-phase 4) — Replayability
 
-### B3 — Multi-sources et planification
+- `replay <run_id>`: replays an execution from the archived
+  data, network off, and compares the outputs to the history.
+- `history`: performance per topology from `run_instances`.
+- **Acceptance**: `replay` of an A2 run without network produces the
+  same aggregated result (seed fixed on the neuron side).
 
-- `/entrainement` accepte une liste de sources (fichier de URLs
-  `hf://`/`https://`, une par ligne) : ingestion incrémentale
-  planifiée (cron côté Hurd), avec `/watch`-style progression.
-- Priorité aux sources jamais ingérées (anti-doublon par checksum).
-- **Acceptation** : deux runs successifs sur la même liste n'ajoutent
-  aucune ligne (idempotence vérifiée par `select count(*)`).
+### A4 (ex-phase 5/7) — Evaluator and improvement loop
 
-### B4 — Boucle d'apprentissage (lien phase A4 / evaluator)
-
-- Noter les réponses (`/reply`, résultats d'orchestration) :
-  feedback utilisateur stocké dans `/db` (table `feedback` à geler).
-- `/entrainement --from-feedback` : ré-ingère les exemples notés
-  positivement, ajuste les poids du neurone (`save`/`load` du
-  modèle `.nn`), versionne le modèle dans `/db`.
-- **Acceptation** : après N feedbacks positifs sur un type de
-  requête, `/reply` classe les bonnes sources en tête (mesurable
-  sur un jeu de requêtes fixe).
-
----
-
-## Ordre proposé
-
-1. **A1** (asynchrone + status/result netfs) — débloque le streaming
-   côté client (`/watch`, `/submit` suivi de `/status`).
-2. **B1** — corrige le blocage `/entrainement` hors orchestrateur.
-3. **A2 + B2** — acquisition réseau propre des deux côtés.
-4. **B3, A3** — idempotence et rejoueabilité.
-5. **A4 + B4** — boucle d'amélioration mesurable.
-
-## Dépendances
-
-- A1/A2 dépendent de la phase 1 d'`inference-translator` (faite) et
-  du schéma PostgreSQL gelé (fait).
-- B4 dépend de A4 (scores) et d'un schéma `feedback` à geler dans
-  `data-base-translator` (bump de version du contrat `/db`).
+- Score per instance (inter-instance agreement), learned weighted
+  aggregation, persisted and versioned in PostgreSQL.
+- Automatic topology selection from the history.
+- `watch` on `/orchestrate`: instance states, counters,
+  recent incidents — pure POSIX read.
+- **Acceptance**: on a labeled set, the learned weighted aggregation
+  beats the uniform average ; `watch` answers without shared global state.
 
 ---
 
-## Spécification détaillée des phases livrées (archive)
+## B. `/entrainement` — next phases
 
-### B3 — Multi-sources et planification de `/entrainement`
+### B1 — Neuron autonomy (fixes the observed blockage)
 
-**Objectif** : ingérer des corpus entiers de façon incrémentale et
-reprenables, sans passer par une session interactive.
+Today `/entrainement` fails with « no neuron mounted
+(/llm1..N) » if the orchestrator is not active. Make it autonomous :
 
-- Contrat de commande :
-  - `/entrainement --from FILE` : FILE contient une URL `hf://` ou
-    `https://` par ligne (`#` = commentaire) ;
-  - `/entrainement --from FILE --resume` : saute les URLs déjà en
-    cache (mécanisme B2) ;
-  - `/entrainement --from FILE --cron "*/30 * * * *"` : planification
-    côté Hurd (entrée `crontab`), chaque run journalisé dans
-    `/root/.entrainement.log` avec compteurs (traités / sautés /
-    doublons / erreurs).
-- Persistance de l'état d'ingestion : table `ingest_jobs` (à geler
-  dans `data-base-translator`, bump de contrat) : `source_url`,
-  `last_run`, `status`, `records_added` — pour éviter de re-lister
-  l'arbre HF à chaque passage (cache de l'arbre 24 h).
-- **Livrable** : ingestion multi-sources idempotente + cron.
-- **Acceptation** : deux exécutions successives du même `--from`
-  n'ajoutent aucune ligne (`select count(*)` stable) ; un fichier
-  supprimé du dépôt local n'est pas re-téléchargé avec `--resume` ;
-  le log cron montre les compteurs.
-- **Tests** : `make check` + scénario VM (liste de 3 sources, run
-  deux fois, `count(*)` identique).
+- if no `/llm<N>` is mounted, mount an ephemeral neuron on
+  `/llm1` (default topology `2,4,1`), unmount it on exit ;
+- or `--neuron-none` option: direct ingestion into `/db` without
+  going through the neuron (equivalent to `/hf sync`).
+- **Acceptance**: `/entrainement hf://…` works outside the
+  orchestrator, in batch, on the Hurd VM.
 
-### A3 — Rejouabilité : `replay` et `history` sur `/orchestrate`
+### B2 — Robust ingestion
 
-**Objectif** : rejouer et auditer des exécutions depuis la base,
-réseau coupé.
+- Split the content into excerpts (max size, overlap),
+  pass each excerpt through the neuron (input → output), write
+  `{input, output}` into `training_data` **and** the NDJSON cache.
+- Cleanly skip binary or truncated contents at the 64 KiB httpfs
+  window (mark them `http_status=206/truncated` rather
+  than ingesting noise).
+- Dedup by checksum (already guaranteed on the `/db` side) + `duplicates`
+  counter reported in the command output.
+- Resume on error: a failing file does not block the rest,
+  it is logged and resumable (`/entrainement --resume`).
+- **Acceptance**: `/hf sync` of a mixed repo (text + binary)
+  ingests 100 % of the text files, marks the binaries, 0 duplicates
+  on the second pass.
 
-- Nouvelles commandes (contrat à geler, SPEC §5 phase 2+) :
-  - `{"command": "replay", "run_id": N}` : lit le descripteur et les
-    entrées de `runs`/`run_instances`, relance les instances avec la
-    même graine (neuron `seed`), compare les sorties, répond
+### B3 — Multi-source and scheduling
+
+- `/entrainement` accepts a list of sources (URL file
+  `hf://`/`https://`, one per line): incremental scheduled
+  ingestion (cron on the Hurd side), with `/watch`-style progress.
+- Priority to never-ingested sources (anti-duplicate by checksum).
+- **Acceptance**: two successive runs on the same list add
+  no rows (idempotence verified by `select count(*)`).
+
+### B4 — Learning loop (link phase A4 / evaluator)
+
+- Rate the answers (`/reply`, orchestration results) :
+  user feedback stored in `/db` (table `feedback` to freeze).
+- `/entrainement --from-feedback`: re-ingests the positively
+  rated examples, adjusts the weights of the neuron (`save`/`load`
+  of the `.nn` model), versions the model in `/db`.
+- **Acceptance**: after N positive feedbacks on a type of
+  query, `/reply` ranks the good sources first (measurable
+  on a fixed query set).
+
+---
+
+## Proposed order
+
+1. **A1** (asynchronous + status/result netfs) — unblocks client-side
+   streaming (`/watch`, `/submit` followed by `/status`).
+2. **B1** — fixes `/entrainement` blocking outside the orchestrator.
+3. **A2 + B2** — clean network acquisition on both sides.
+4. **B3, A3** — idempotence and replayability.
+5. **A4 + B4** — measurable improvement loop.
+
+## Dependencies
+
+- A1/A2 depend on phase 1 of `inference-translator` (done) and
+  on the frozen PostgreSQL schema (done).
+- B4 depends on A4 (scores) and on a `feedback` schema to freeze in
+  `data-base-translator` (bump of the `/db` contract version).
+
+---
+
+## Detailed specification of delivered phases (archive)
+
+### B3 — Multi-source and scheduling of `/entrainement`
+
+**Objective**: ingest whole corpora incrementally and
+resumably, without an interactive session.
+
+- Command contract :
+  - `/entrainement --from FILE`: FILE contains one `hf://` or
+    `https://` URL per line (`#` = comment) ;
+  - `/entrainement --from FILE --resume`: skips URLs already
+    in cache (B2 mechanism) ;
+  - `/entrainement --from FILE --cron "*/30 * * * *"`: Hurd-side
+    scheduling (crontab entry), each run logged in
+    `/root/.entrainement.log` with counters (processed / skipped /
+    duplicates / errors).
+- Persistence of the ingestion state: table `ingest_jobs` (to freeze
+  in `data-base-translator`, contract bump): `source_url`,
+  `last_run`, `status`, `records_added` — to avoid re-listing the
+  HF tree at each pass (24 h tree cache).
+- **Deliverable**: idempotent multi-source ingestion + cron.
+- **Acceptance**: two successive executions of the same `--from`
+  add no rows (`select count(*)` stable) ; a file deleted from the
+  local repo is not re-downloaded with `--resume` ;
+  the cron log shows the counters.
+- **Tests**: `make check` + VM scenario (list of 3 sources, run
+  twice, `count(*)` identical).
+
+### A3 — Replayability: `replay` and `history` on `/orchestrate`
+
+**Objective**: replay and audit executions from the database,
+network off.
+
+- New commands (contract to freeze, SPEC §5 phase 2+) :
+  - `{"command": "replay", "run_id": N}`: reads the descriptor and the
+    inputs of `runs`/`run_instances`, relaunches the instances with the
+    same seed (neuron `seed`), compares the outputs, answers
     `{"run_id": N, "replay_id": M, "match": true|false, "diff": [...]}` ;
-  - `{"command": "history", "limit": 20}` : dernières exécutions avec
-    stratégie, confiance, nb d'incidents ;
-  - `{"command": "stats"}` : performances par topologie (moyenne de
-    confiance, taux d'échec) calculées depuis `run_instances`.
-- Lecture en phase 1 via le protocole de lignes (trivfs) ; les nœuds
-  fichiers `/orchestrate/status|result|history` arrivent avec le
-  passage netfs (A1, section suivante).
-- **Livrable** : replay/history/stats opérationnels.
-- **Acceptation** : `replay` d'un run A2 avec le réseau coupé produit
-  un résultat identique (graine fixée) ; `stats` reflète les incidents
-  persistés en A1.
+  - `{"command": "history", "limit": 20}`: latest executions with
+    strategy, confidence, number of incidents ;
+  - `{"command": "stats"}`: performance per topology (mean
+    confidence, failure rate) computed from `run_instances`.
+- Phase 1 reading via the line protocol (trivfs) ; the
+  `/orchestrate/status|result|history` file nodes arrive with the
+  netfs switch (A1, next section).
+- **Deliverable**: operational replay/history/stats.
+- **Acceptance**: `replay` of an A2 run with the network off produces
+  an identical result (fixed seed) ; `stats` reflects the incidents
+  persisted in A1.
 
-### A1b — Passage netfs de `/orchestrate` (nœuds fichiers)
+### A1b — netfs switch of `/orchestrate` (file nodes)
 
-A1 a livré l'asynchrone via le protocole de lignes. Le contrat gelé
-prévoit l'arborescence netfs pour le streaming :
+A1 delivered asynchrony via the line protocol. The frozen
+contract provides the netfs tree for streaming :
 
 - `/orchestrate/status`, `/orchestrate/result`, `/orchestrate/history`
-  servis comme fichiers, **un curseur par lecteur** (même mécanisme
-  que `/db`) : `cat /orchestrate/status` en boucle suit le run en
-  direct.
-- Migration trivfs → netfs dans `main-hurd.c`/`trivfs-hooks.c` ;
-  le moteur (`orchestrate.c`) ne change pas.
-- **Acceptation** : `watch`-like en POSIX pur (`while :; do
-  cat /orchestrate/status; sleep 1; done`) montre running → done ;
-  `make check` toujours vert (le REPL reste trivfs-compatible).
+  served as files, **one cursor per reader** (same mechanism
+  as `/db`): looping `cat /orchestrate/status` follows the run
+  live.
+- trivfs → netfs migration in `main-hurd.c`/`trivfs-hooks.c` ;
+  the engine (`orchestrate.c`) does not change.
+- **Acceptance**: `watch`-like in pure POSIX (`while :; do
+  cat /orchestrate/status; sleep 1; done`) shows running → done ;
+  `make check` still green (the REPL stays trivfs-compatible).
 
-### A4 — Évaluateur et agrégation pondérée apprise
+### A4 — Evaluator and learned weighted aggregation
 
-- Score par instance : accord inter-instances (cosinus des vecteurs de
-  sortie) + cohérence avec l'historique ; champ `score` de
-  `run_instances` enfin renseigné.
-- Pondérations d'agrégation apprises : table `aggregator_state`
-  (topologie → poids), mise à jour après chaque run à partir des
-  scores, versionnée (`version` croissant).
-- Sélection de topologies : le descripteur accepte
-  `"topologies": "auto"` → choisit les K meilleures topologies de
-  l'historique.
-- **Acceptation** : sur un jeu étiqueté de 20 runs, l'agrégation
-  pondérée apprise bat `majority` et `mean` uniformes (précision
-  mesurée) ; `auto` sélectionne une topologie du top-3 historique.
+- Score per instance: inter-instance agreement (cosine of the
+  output vectors) + consistency with the history ; the `score` field of
+  `run_instances` is finally filled in.
+- Learned aggregation weights: table `aggregator_state`
+  (topology → weights), updated after each run from the
+  scores, versioned (`version` increasing).
+- Topology selection: the descriptor accepts
+  `"topologies": "auto"` → picks the K best topologies of
+  the history.
+- **Acceptance**: on a labeled set of 20 runs, the learned
+  weighted aggregation beats the uniform `majority` and `mean`
+  (measured accuracy) ; `auto` selects a topology from the top-3 history.
 
-### B4 — Boucle d'apprentissage (feedback → ré-entraînement)
+### B4 — Learning loop (feedback → retraining)
 
-- Nouveau contrat `/db` : table `feedback` (à geler) :
+- New `/db` contract: table `feedback` (to freeze) :
   `id, run_id NULLABLE, source_url, query, rating INT, created_at`.
-- Côté client : `/good` / `/bad` après une réponse `/reply` ou un
-  résultat d'orchestration → écrit une ligne `feedback` dans `/db`.
-- `/entrainement --from-feedback` : ré-ingère les exemples notés
-  `rating > 0`, ajuste les poids du neurone éphémère (`save`/`load`
-  `.nn`), et stocke le modèle versionné dans `/db` (colonne
-  `model_blob` ou table `models` à geler).
-- **Acceptation** : après 10 feedbacks positifs sur un type de
-  requête, `/reply` classe la bonne source en rang 1 sur un jeu de
-  requêtes fixe (test déterministe) ; le modèle versionné est
-  rechargeable (`load`) et redonne les mêmes sorties.
+- Client side: `/good` / `/bad` after a `/reply` answer or an
+  orchestration result → writes a `feedback` row in `/db`.
+- `/entrainement --from-feedback`: re-ingests the examples rated
+  `rating > 0`, adjusts the weights of the ephemeral neuron (`save`/`load`
+  `.nn`), and stores the versioned model in `/db` (`model_blob`
+  column or `models` table to freeze).
+- **Acceptance**: after 10 positive feedbacks on a type of
+  query, `/reply` ranks the right source first on a fixed query
+  set (deterministic test) ; the versioned model is
+  reloadable (`load`) and gives back the same outputs.
 
-### Ordre conseillé — ✅ tout est livré (2026-11-28)
+### Recommended order — ✅ everything is delivered (2026-11-28)
 
-1. ✅ **A1b** (netfs) — streaming POSIX pur, base de `watch`.
-2. ✅ **A3** (replay/history/stats) — audit + rejouabilité, réseau coupé.
-3. ✅ **B3** (multi-sources + cron + `--resume`) — ingestion de corpus.
-4. ✅ **A4** (scores + agrégation apprise + `topologies: "auto"`).
-5. ✅ **B4** (feedback + ré-entraînement + modèle versionné).
+1. ✅ **A1b** (netfs) — pure POSIX streaming, base of `watch`.
+2. ✅ **A3** (replay/history/stats) — audit + replayability, network off.
+3. ✅ **B3** (multi-source + cron + `--resume`) — corpus ingestion.
+4. ✅ **A4** (scores + learned aggregation + `topologies: "auto"`).
+5. ✅ **B4** (feedback + retraining + versioned model).
 
-Commits sur `main` : orchestrator `a277406`, data-base `06214ce`,
-inference `8a16e84`. Tests : `make check` vert sur hôte et VM Hurd
-(orchestrator 5/5, data-base 4/4, inference 6/6 sur Hurd).
+Commits on `main`: orchestrator `a277406`, data-base `06214ce`,
+inference `8a16e84`. Tests: `make check` green on host and Hurd VM
+(orchestrator 5/5, data-base 4/4, inference 6/6 on Hurd).
 
-### Dépendances à geler (bump de contrat `/db`)
+### To freeze (bump of the `/db` contract)
 
 - `ingest_jobs` (B3), `feedback` + `models` (B4),
-  `aggregator_state` (A4) — schéma dans `data-base-translator`,
-  tests `test_contract`/`test_pg.sh` à étendre à chaque table.
+  `aggregator_state` (A4) — schema in `data-base-translator`,
+  tests `test_contract`/`test_pg.sh` to extend for each table.

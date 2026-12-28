@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 #
-# Phase 9.5 — Internal mirrors configuration (souveraineté).
+# Phase 9.5 — Internal mirrors configuration (sovereignty).
 #
 # All external dependencies are mirrored internally so the data center
 # can build and run with ZERO external network access.

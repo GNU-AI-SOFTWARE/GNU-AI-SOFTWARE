@@ -194,13 +194,13 @@
     },
     {
       "name": "loadtest/hf-ingestion-complete-2026-12-20",
-      "title": "Ingestion HuggingFace COMPLÈTE — 2026-12-20 (avec surveillance RAM)",
+      "title": "COMPLETE HuggingFace ingestion — 2026-12-20 (with RAM monitoring)",
       "team": "loadtest",
       "source": "agent://loadtest/hf-ingestion-complete-2026-12-20"
     },
     {
       "name": "loadtest/loadtest-results-2026-12-20",
-      "title": "Résultats du test de montée en charge — 2026-12-20",
+      "title": "Load test results — 2026-12-20",
       "team": "loadtest",
       "source": "agent://loadtest/loadtest-results-2026-12-20"
     },
@@ -218,25 +218,25 @@
     },
     {
       "name": "reviews/kernel-team-review",
-      "title": "Revue de code — Équipe Kernel (kernel-team)",
+      "title": "Code review — Kernel Team (kernel-team)",
       "team": "reviews",
       "source": "agent://reviews/kernel-team-review"
     },
     {
       "name": "reviews/offensive-team-review",
-      "title": "Revue de sécurité offensive — Translators Hurd GNU-AI",
+      "title": "Offensive security review — GNU-AI Hurd Translators",
       "team": "reviews",
       "source": "agent://reviews/offensive-team-review"
     },
     {
       "name": "reviews/oom-host-debug-2026-12-20",
-      "title": "Debug OOM hôte — 2026-12-20",
+      "title": "Host OOM debug — 2026-12-20",
       "team": "reviews",
       "source": "agent://reviews/oom-host-debug-2026-12-20"
     },
     {
       "name": "reviews/pqc-team-review",
-      "title": "Revue PQC — Code crypto/mathématique (équipe pqc-team)",
+      "title": "PQC review — crypto/math code (pqc-team)",
       "team": "reviews",
       "source": "agent://reviews/pqc-team-review"
     },
@@ -248,187 +248,187 @@
     },
     {
       "name": "reviews/verification-team-review",
-      "title": "Revue des tests et CI — équipe verification-team",
+      "title": "Tests and CI review — verification-team",
       "team": "reviews",
       "source": "agent://reviews/verification-team-review"
     },
     {
       "name": "tests/core/assistant-chief-engineer",
-      "title": "Tests — Assistant Chief Engineer (équipe core)",
+      "title": "Tests — Assistant Chief Engineer (core team)",
       "team": "tests",
       "source": "agent://tests/core/assistant-chief-engineer"
     },
     {
       "name": "tests/core/reporter-engineer",
-      "title": "Tests — Reporter Engineer (équipe core)",
+      "title": "Tests — Reporter Engineer (core team)",
       "team": "tests",
       "source": "agent://tests/core/reporter-engineer"
     },
     {
       "name": "tests/kernel-team/bsp-engineer",
-      "title": "Tests — Bsp Engineer (équipe kernel-team)",
+      "title": "Tests — Bsp Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/bsp-engineer"
     },
     {
       "name": "tests/kernel-team/device-driver-engineer",
-      "title": "Tests — Device Driver Engineer (équipe kernel-team)",
+      "title": "Tests — Device Driver Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/device-driver-engineer"
     },
     {
       "name": "tests/kernel-team/hypervisor-engineer",
-      "title": "Tests — Hypervisor Engineer (équipe kernel-team)",
+      "title": "Tests — Hypervisor Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/hypervisor-engineer"
     },
     {
       "name": "tests/kernel-team/kernel-core-engineer",
-      "title": "Tests — Kernel Core Engineer (équipe kernel-team)",
+      "title": "Tests — Kernel Core Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/kernel-core-engineer"
     },
     {
       "name": "tests/kernel-team/memory-allocator-engineer",
-      "title": "Tests — Memory Allocator Engineer (équipe kernel-team)",
+      "title": "Tests — Memory Allocator Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/memory-allocator-engineer"
     },
     {
       "name": "tests/kernel-team/nox-engineer",
-      "title": "Tests — Nox Engineer (équipe kernel-team)",
+      "title": "Tests — Nox Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/nox-engineer"
     },
     {
       "name": "tests/kernel-team/pqc-network-stack-engineer",
-      "title": "Tests — Pqc Network Stack Engineer (équipe kernel-team)",
+      "title": "Tests — Pqc Network Stack Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/pqc-network-stack-engineer"
     },
     {
       "name": "tests/kernel-team/reviewer-engineer",
-      "title": "Tests — Reviewer Engineer (équipe kernel-team)",
+      "title": "Tests — Reviewer Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/reviewer-engineer"
     },
     {
       "name": "tests/kernel-team/verification-engineer",
-      "title": "Tests — Verification Engineer (équipe kernel-team)",
+      "title": "Tests — Verification Engineer (kernel-team team)",
       "team": "tests",
       "source": "agent://tests/kernel-team/verification-engineer"
     },
     {
       "name": "tests/offensive-team/cache-attacker",
-      "title": "Tests — Cache Attacker (équipe offensive-team)",
+      "title": "Tests — Cache Attacker (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/cache-attacker"
     },
     {
       "name": "tests/offensive-team/counting-entropy-attacker",
-      "title": "Tests — Counting Entropy Attacker (équipe offensive-team)",
+      "title": "Tests — Counting Entropy Attacker (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/counting-entropy-attacker"
     },
     {
       "name": "tests/offensive-team/fault-injection-attacker",
-      "title": "Tests — Fault Injection Attacker (équipe offensive-team)",
+      "title": "Tests — Fault Injection Attacker (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/fault-injection-attacker"
     },
     {
       "name": "tests/offensive-team/fuzzing-binary-exploiter",
-      "title": "Tests — Fuzzing Binary Exploiter (équipe offensive-team)",
+      "title": "Tests — Fuzzing Binary Exploiter (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/fuzzing-binary-exploiter"
     },
     {
       "name": "tests/offensive-team/secure-boot-engineer",
-      "title": "Tests — Secure Boot Engineer (équipe offensive-team)",
+      "title": "Tests — Secure Boot Engineer (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/secure-boot-engineer"
     },
     {
       "name": "tests/offensive-team/side-channel-mitigator",
-      "title": "Tests — Side Channel Mitigator (équipe offensive-team)",
+      "title": "Tests — Side Channel Mitigator (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/side-channel-mitigator"
     },
     {
       "name": "tests/offensive-team/tee-enclave-architect",
-      "title": "Tests — Tee Enclave Architect (équipe offensive-team)",
+      "title": "Tests — Tee Enclave Architect (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/tee-enclave-architect"
     },
     {
       "name": "tests/offensive-team/timing-attacker",
-      "title": "Tests — Timing Attacker (équipe offensive-team)",
+      "title": "Tests — Timing Attacker (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/timing-attacker"
     },
     {
       "name": "tests/offensive-team/zero-click-attacker",
-      "title": "Tests — Zero Click Attacker (équipe offensive-team)",
+      "title": "Tests — Zero Click Attacker (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/zero-click-attacker"
     },
     {
       "name": "tests/offensive-team/zero-day-attacker",
-      "title": "Tests — Zero Day Attacker (équipe offensive-team)",
+      "title": "Tests — Zero Day Attacker (offensive-team team)",
       "team": "tests",
       "source": "agent://tests/offensive-team/zero-day-attacker"
     },
     {
       "name": "tests/pqc-team/constant-time-validator",
-      "title": "Tests — Constant Time Validator (équipe pqc-team)",
+      "title": "Tests — Constant Time Validator (pqc-team team)",
       "team": "tests",
       "source": "agent://tests/pqc-team/constant-time-validator"
     },
     {
       "name": "tests/pqc-team/hardware-accelerator-engineer",
-      "title": "Tests — Hardware Accelerator Engineer (équipe pqc-team)",
+      "title": "Tests — Hardware Accelerator Engineer (pqc-team team)",
       "team": "tests",
       "source": "agent://tests/pqc-team/hardware-accelerator-engineer"
     },
     {
       "name": "tests/pqc-team/lattice-crypto-specialist",
-      "title": "Tests — Lattice Crypto Specialist (équipe pqc-team)",
+      "title": "Tests — Lattice Crypto Specialist (pqc-team team)",
       "team": "tests",
       "source": "agent://tests/pqc-team/lattice-crypto-specialist"
     },
     {
       "name": "tests/pqc-team/libc-free-refactorer",
-      "title": "Tests — Libc Free Refactorer (équipe pqc-team)",
+      "title": "Tests — Libc Free Refactorer (pqc-team team)",
       "team": "tests",
       "source": "agent://tests/pqc-team/libc-free-refactorer"
     },
     {
       "name": "tests/pqc-team/simd-optimizer-avx",
-      "title": "Tests — Simd Optimizer Avx (équipe pqc-team)",
+      "title": "Tests — Simd Optimizer Avx (pqc-team team)",
       "team": "tests",
       "source": "agent://tests/pqc-team/simd-optimizer-avx"
     },
     {
       "name": "tests/pqc-team/stateful-sig-validator",
-      "title": "Tests — Stateful Sig Validator (équipe pqc-team)",
+      "title": "Tests — Stateful Sig Validator (pqc-team team)",
       "team": "tests",
       "source": "agent://tests/pqc-team/stateful-sig-validator"
     },
     {
       "name": "tests/verification-team/chaos-engineer",
-      "title": "Tests — Chaos Engineer (équipe verification-team)",
+      "title": "Tests — Chaos Engineer (verification-team team)",
       "team": "tests",
       "source": "agent://tests/verification-team/chaos-engineer"
     },
     {
       "name": "tests/verification-team/formal-verification-engineer",
-      "title": "Tests — Formal Verification Engineer (équipe verification-team)",
+      "title": "Tests — Formal Verification Engineer (verification-team team)",
       "team": "tests",
       "source": "agent://tests/verification-team/formal-verification-engineer"
     },
     {
       "name": "tests/verification-team/lead-verification-engineer",
-      "title": "Tests — Lead Verification Engineer (équipe verification-team)",
+      "title": "Tests — Lead Verification Engineer (verification-team team)",
       "team": "tests",
       "source": "agent://tests/verification-team/lead-verification-engineer"
     }

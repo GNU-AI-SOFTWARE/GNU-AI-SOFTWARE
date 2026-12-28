@@ -1,19 +1,19 @@
-# Tests — Fault Injection Attacker (équipe offensive-team)
+# Tests — Fault Injection Attacker (team offensive-team)
 
-Agent source : `.opencode/agents/offensive-team/fault-injection-attacker.md`
+Agent source: `.opencode/agents/offensive-team/fault-injection-attacker.md`
 
-## Cas de test
+## Test cases
 
-1. **Injection de fautes** : 10000 campagnes de bit-flip, crash reproductibles
-2. **Robustesse** : le système résiste à N fautes injectées sans corruption
+1. **Fault injection**: 10000 bit-flip campaigns, reproducible crashes
+2. **Robustness**: the system withstands N injected faults without corruption
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

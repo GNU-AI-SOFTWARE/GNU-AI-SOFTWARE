@@ -56,10 +56,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 WORKSPACE = Path.home() / "workspace"
-DB_DIR = Path.home() / "db"          # base de données du workspace (~/db)
+DB_DIR = Path.home() / "db"          # workspace database (~/db)
 DB_FILE = DB_DIR / "workspace.json"
-INSTANCE_ROOT = Path.home() / ".launch_inference"  # instances nommées multi-tâches
-INSTANCE: str | None = None           # instance active (None = instance par défaut)
+INSTANCE_ROOT = Path.home() / ".launch_inference"  # named multi-task instances
+INSTANCE: str | None = None           # active instance (None = default instance)
 
 
 def _slug_instance(nom: str) -> str:
@@ -187,7 +187,7 @@ def db_load() -> dict:
         try:
             return json.loads(DB_FILE.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError) as e:
-            # Fichier corrompu (crash mid-write ancien) : on le préserve.
+            # Corrupt file (old mid-write crash) : we preserve it.
             corrompu = DB_FILE.with_suffix(".json.corrompu")
             try:
                 DB_FILE.replace(corrompu)
@@ -351,7 +351,7 @@ def auto_ingest(fichier_urls: Path | None = None) -> None:
         try:
             url_add(url, branche)
             ok += 1
-        except (Exception, SystemExit) as e:  # réseau, parsing, SystemExit
+        except (Exception, SystemExit) as e:  # network, parsing, SystemExit
             print(f"  échec : {url} : {e}")
             echecs += 1
     print(f"Auto-ingestion terminée : {ok} URL chargées, {echecs} échec(s).")
@@ -469,8 +469,8 @@ def usage() -> None:
 
 def main(argv: list[str]) -> None:
     args = list(argv)
-    # Option globale : --instance <nom> (ou -i <nom>, ou variable d'env
-    # LAUNCH_INFERENCE_INSTANCE). Peut apparaître avant la commande.
+    # Global option : --instance <name> (or -i <name>, or env var
+    # LAUNCH_INFERENCE_INSTANCE). May appear before the command.
     nom = os.environ.get("LAUNCH_INFERENCE_INSTANCE")
     for opt in ("--instance", "-i"):
         if opt in args:

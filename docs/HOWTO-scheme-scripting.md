@@ -1,74 +1,74 @@
-# HOWTO — Scripter GNU AI en Scheme (Lisp) et entraîner le modèle
+# HOWTO — Scripting GNU AI in Scheme (Lisp) and training the model
 
 > SPDX-License-Identifier: GPL-3.0-or-later
 >
-> Ce guide explique comment piloter GNU AI **entièrement en Scheme (R7RS)**
-> — la même syntaxe, les mêmes structures de contrôle (`if`, `cond`,
-> `let`, `map`, `quasiquote`…) et les mêmes mots-clés que le protocole JSON,
-> précédés du marqueur de mot-clé R7RS `#:name` — puis comment **entraîner**
-> un modèle `.nn` à partir de données HuggingFace.
+> This guide explains how to drive GNU AI **entirely in Scheme (R7RS)**
+> — the same syntax, the same control structures (`if`, `cond`,
+> `let`, `map`, `quasiquote`…) and the same keywords as the JSON protocol,
+> prefixed with the R7RS keyword marker `#:name` — and then how to **train**
+> a `.nn` model from HuggingFace data.
 
 ---
 
-## 1. Le protocole en deux lignes
+## 1. The protocol in two lines
 
-GNU AI se pilote par des **nœuds de fichiers** (translators Hurd) :
+GNU AI is driven through **file nodes** (Hurd translators):
 
 ```
-ON ÉCRIT une S-expression sur le nœud  →  ON RELIT une ligne JSON
+YOU WRITE an S-expression on the node  →  YOU READ BACK a JSON line
 
-exemple :  (status)          →  {"run_id": 0, "state": "idle", ...}
+example:  (status)          →  {"run_id": 0, "state": "idle", ...}
            (run #:instances 1 #:topologies ("2,4,1") #:input (0.5 0.3) #:aggregate mean)
                               →  {"run_id": 1, "state": "done", "output": "[0.9]", ...}
 ```
 
-- `/orchestrate` : orchestrateur de la flotte de neurones (`/llm1`, `/llm2`…).
-- `/db` : base de données (PostgreSQL) — mêmes commandes plus `ingest`, `query`…
+- `/orchestrate`: orchestrator for the neuron fleet (`/llm1`, `/llm2`…).
+- `/db`: database (PostgreSQL) — same commands plus `ingest`, `query`…
 
-Sur un hôte POSIX quelconque (Linux, test), le **binaire de vérification**
-parle le même protocole sur stdin/stdout — pratique pour les tests :
+On any POSIX host (Linux, testing), the **verification binary**
+speaks the same protocol on stdin/stdout — handy for tests:
 
 ```sh
 printf '(status)\n' | ./orchestrator-translator --instances dir:/tmp/w --storage mem
 ```
 
-## 2. Syntaxe Scheme acceptée par le lecteur C (`src/scheme.c`)
+## 2. Scheme syntax accepted by the C reader (`src/scheme.c`)
 
-| Écriture | Signification |
+| Notation | Meaning |
 |---|---|
-| `(run #:input (0.5 0.3))` | liste + mot-clé R7RS |
-| `(:input (0.5 0.3))` | mot-clé Common Lisp accepté aussi |
+| `(run #:input (0.5 0.3))` | list + R7RS keyword |
+| `(:input (0.5 0.3))` | Common Lisp keyword also accepted |
 | `'a`, `` `a ``, `,a`, `,@a`, `#'a` | reader macros quote/quasiquote/unquote |
-| `(quote a)` | équivalent de `'a` |
-| `#(1 2 3)` | vecteur |
-| `#x1F #b101 #o17` | entiers en base 16/2/8 |
-| `3/4` | rationnel |
-| `#\a` | caractère |
-| `\|symbole avec espaces\|` | symbole |
-| `#t #f t nil` | booléens |
-| `#\| commentaire bloc \|#` (imbricables) | commentaire |
+| `(quote a)` | equivalent of `'a` |
+| `#(1 2 3)` | vector |
+| `#x1F #b101 #o17` | integers in base 16/2/8 |
+| `3/4` | rational |
+| `#\a` | character |
+| `\|symbol with spaces\|` | symbol |
+| `#t #f t nil` | booleans |
+| `#\| block comment \|#` (nestable) | comment |
 
-Toute ligne commençant par `(`, `'`, `` ` `` ou `#|` est lue comme une
-S-expression ; sinon c'est du JSON classique.
+Any line starting with `(`, `'`, `` ` `` or `#|` is read as an
+S-expression ; otherwise it is plain JSON.
 
-## 3. Commandes disponibles sur `/orchestrate`
+## 3. Commands available on `/orchestrate`
 
 ```scheme
-(status)                                  ; état de la flotte
-(spec "lisp")                             ; spec R7RS embarquée (SRFI, libs, docs.scheme.org)
-(agents)                                  ; registre des 72 agents
+(status)                                  ; fleet state
+(spec "lisp")                             ; embedded R7RS spec (SRFI, libs, docs.scheme.org)
+(agents)                                  ; registry of the 72 agents
 (run #:instances 1 #:topologies ("10,20,5")
-     #:input (0.0 0.17 0.0 ...)           ; vecteur d'entrée (prompt vectorisé)
-     #:aggregate mean)                    ; stratégie d'agrégation
-(result)                                  ; résultat du dernier run
+     #:input (0.0 0.17 0.0 ...)           ; input vector (vectorized prompt)
+     #:aggregate mean)                    ; aggregation strategy
+(result)                                  ; result of the last run
 ```
 
-## 4. Le client Scheme `gnuai.scm` (transport)
+## 4. The `gnuai.scm` Scheme client (transport)
 
 ```scheme
-(use-modules (gnuai))                     ; -L . pour le trouver
-(gnuai-open "/orchestrate")               ; nœud monté (Hurd)
-;; ou, sur hôte de test : binaire + options en pipe
+(use-modules (gnuai))                     ; -L . to find it
+(gnuai-open "/orchestrate")               ; mounted node (Hurd)
+;; or, on a test host: binary + options in a pipe
 ;; (gnuai-open "/path/orchestrator-translator --instances dir:/tmp/w --storage mem")
 (gnuai 'status)                           ; => "{\"run_id\": 0, ...}"
 (gnuai '(run #:instances 1 #:topologies ("10,20,5")
@@ -77,71 +77,71 @@ S-expression ; sinon c'est du JSON classique.
 (gnuai-close)
 ```
 
-Deux transports :
-- **nœud monté** (`/orchestrate`) : le fichier est ouvert en `r+` ; la lecture
-  ne bloque pas, le client fait `seek 0` + poll (10 s max) jusqu'à la réponse ;
-- **binaire de vérification** (pipe) : `read-line` bloquant, buffer de ligne.
+Two transports:
+- **mounted node** (`/orchestrate`): the file is opened `r+` ; reading
+  does not block, the client does `seek 0` + poll (10 s max) until the answer ;
+- **verification binary** (pipe): blocking `read-line`, line buffer.
 
-## 5. Exemple complet — hello world Python conditionnel
+## 5. Complete example — conditional Python hello world
 
-`exemples/hello-python/hello-python.scm` (commentaires style Delannoy) :
+`exemples/hello-python/hello-python.scm` (Delannoy-style comments) :
 
 ```sh
-# Sur la VM Hurd (nœud monté) :
+# On the Hurd VM (mounted node) :
 guile --no-auto-compile -L . hello-python.scm -- /orchestrate
 
-# Sur hôte Linux (binaire de vérification) :
+# On a Linux host (verification binary) :
 guile --no-auto-compile -L . hello-python.scm -- \
     /path/orchestrator-translator --instances dir:/tmp/w --storage mem
 ```
 
-Le script enchaîne : `(gnuai 'status)` → `cond` (branche entraînement si pas
-de modèle `.nn`) → `(gnuai `(run ...))` avec le prompt vectorisé →
+The script chains: `(gnuai 'status)` → `cond` (training branch if no
+`.nn` model) → `(gnuai `(run ...))` with the vectorized prompt →
 `(gnuai 'result)`.
 
-## 6. Entraîner le modèle
+## 6. Training the model
 
-### 6.1 Données HuggingFace → PostgreSQL
+### 6.1 HuggingFace data → PostgreSQL
 
-`exemples/h2o-hydrogen/train-h2o.scm` montre le pipeline complet :
+`exemples/h2o-hydrogen/train-h2o.scm` shows the complete pipeline :
 
-1. **Télécharger** les données HF (curl, ou wget en repli) :
+1. **Download** the HF data (curl, or wget as fallback) :
    `https://huggingface.co/datasets/Bocklitz-Lab/ChemQuests/resolve/main/qa.jsonl`
-   (952 paires question/réponse de chimie, plus 6 paires H2O→H2 dédiées).
-2. **Convertir** en NDJSON/TSV (pur Scheme : parse JSON minimal, sha256sum).
-3. **Ingérer** dans PostgreSQL par `COPY` :
+   (952 chemistry Q&A pairs, plus 6 dedicated H2O→H2 pairs).
+2. **Convert** to NDJSON/TSV (pure Scheme: minimal JSON parse, sha256sum).
+3. **Ingest** into PostgreSQL via `COPY` :
    ```sql
    COPY training_data (source_url, content, checksum) FROM 'h2o.tsv' WITH (FORMAT text);
    ```
-4. **Entraîner** avec `inference-translator/scripts/train-from-db.py` :
+4. **Train** with `inference-translator/scripts/train-from-db.py` :
    ```sh
    python3 train-from-db.py --cache cache.ndjson --topology 10,20,5 \
        --epochs 20 --out model-h2o.nn
    ```
-   Le cache est exporté de la table (`row_to_json ... order by id desc limit 50000`).
+   The cache is exported from the table (`row_to_json ... order by id desc limit 50000`).
 
-Variables d'environnement : `WORK` (répertoire de travail, défaut `/tmp/h2o-work`),
+Environment variables: `WORK` (working directory, default `/tmp/h2o-work`),
 `DB_CONNINFO` (`host=127.0.0.1 user=gnuai password=gnuai dbname=gnuai`),
-`TRAINER` (chemin du script d'entraînement).
+`TRAINER` (path to the training script).
 
-### 6.2 Plusieurs sources HuggingFace
+### 6.2 Several HuggingFace sources
 
-`exemples/hello-python/train-hf.sh` enchaîne plusieurs sources HF avec
-reprise sur rate-limit (429) ; `train-hf.scm` fait la vectorisation en Scheme.
+`exemples/hello-python/train-hf.sh` chains several HF sources with
+resume on rate-limit (429) ; `train-hf.scm` does the vectorization in Scheme.
 
-### 6.3 Le modèle `.nn`
+### 6.3 The `.nn` model
 
-Format `.nn v5` : topologie `10,20,5`, poids entraînés (ici 300 poids).
-On le passe au script : `hello-python.scm -- /orchestrate model.nn`.
+`.nn v5` format: topology `10,20,5`, trained weights (here 300 weights).
+Pass it to the script: `hello-python.scm -- /orchestrate model.nn`.
 
-## 7. Tester sur la VM Hurd (QEMU)
+## 7. Testing on the Hurd VM (QEMU)
 
 ```sh
-# hôte : compiler les translators pour Hurd (configure pré-généré, pas
-# d'autoconf dans le guest), copier exemples/ + sources :
+# host: build the translators for Hurd (pre-generated configure, no
+# autoconf in the guest), copy exemples/ + sources :
 scp -P 2222 hurd-src.tar.gz root@127.0.0.1:/root/
 
-# guest : build + montage du nœud avec instances factices
+# guest: build + mount the node with dummy instances
 cd /root/orchestrator-translator && ./configure && make
 mkdir -p /root/orc-scm
 : > /root/orc-scm/llm1.in
@@ -149,29 +149,29 @@ printf 'Output:\n[0]: 0.9\n' > /root/orc-scm/llm1.out
 settrans -a /orchestrate /root/orchestrator-translator/src/orchestrator-translator \
     --instances dir:/root/orc-scm --storage mem
 
-# lancer les exemples
+# run the examples
 cd /root/exemples/hello-python           && guile --no-auto-compile -L . hello-python.scm -- /orchestrate
 cd /root/exemples/python-two-functions     && guile --no-auto-compile -L . write-python.scm -- /orchestrate
 cd /root/exemples/h2o-hydrogen             && guile --no-auto-compile -L ../hello-python train-h2o.scm -- /orchestrate
 ```
 
-Chaque run consomme le contenu de `llm1.out` (mock) : le réinitialiser entre
-deux runs. `write-python.scm` écrit le code Python demandé dans
+Each run consumes the content of `llm1.out` (mock): reset it between
+two runs. `write-python.scm` writes the requested Python code into
 `sortie-prompt.txt` / `sortie-prompt.py`.
 
-## 8. Dépannage
+## 8. Troubleshooting
 
-| Symptôme | Cause / remède |
+| Symptom | Cause / fix |
 |---|---|
-| `gnuai-open: program not found or not executable: "/home/claire/..."` | chemin **hôte** donné dans la VM → utiliser `/orchestrate` ou un chemin guest |
-| `EOF from the pipe … use the node path` | sur Hurd le binaire refuse le mode pipe : le lancer avec `settrans`, viser le nœud |
-| `{"invalid": "eof"}` en mode nœud | réponse pas encore prête : le client poll déjà 10 s ; sinon nœud non monté (`settrans /orchestrate` → EBUSY = OK) |
-| run bloqué `"state": "running"` | instance factice consommée : réécrire `llm1.out` |
-| `curl` absent (image Hurd) | `train-h2o.scm` utilise `wget` en repli |
-| `model-h2o.nn` non créé | vérifier `TRAINER` / le chemin du trainer ; le script affiche désormais une erreur explicite |
+| `gnuai-open: program not found or not executable: "/home/claire/..."` | **host** path given inside the VM → use `/orchestrate` or a guest path |
+| `EOF from the pipe … use the node path` | on Hurd the binary refuses pipe mode: launch it with `settrans`, target the node |
+| `{"invalid": "eof"}` in node mode | answer not ready yet: the client already polls 10 s ; otherwise node not mounted (`settrans /orchestrate` → EBUSY = OK) |
+| run stuck `"state": "running"` | dummy instance consumed: rewrite `llm1.out` |
+| `curl` missing (Hurd image) | `train-h2o.scm` uses `wget` as fallback |
+| `model-h2o.nn` not created | check `TRAINER` / the trainer path ; the script now prints an explicit error |
 
-## 9. Références
+## 9. References
 
-- R7RS embarqué : `docs/standards/r7rs/` (r7rs.pdf + `scheme-features.json`, 75 SRFI) — interrogeable via `(spec "lisp")`.
-- Exemples : `exemples/hello-python/`, `exemples/python-two-functions/`, `exemples/h2o-hydrogen/`.
-- Suite de régression Scheme du protocole : `tests/test_scheme.sh` dans `orchestrator-translator` et `data-base-translator`.
+- Embedded R7RS: `docs/standards/r7rs/` (r7rs.pdf + `scheme-features.json`, 75 SRFI) — queryable via `(spec "lisp")`.
+- Examples: `exemples/hello-python/`, `exemples/python-two-functions/`, `exemples/h2o-hydrogen/`.
+- Scheme regression suite for the protocol: `tests/test_scheme.sh` in `orchestrator-translator` and `data-base-translator`.

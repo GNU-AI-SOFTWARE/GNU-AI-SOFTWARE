@@ -1,32 +1,32 @@
-# Revue des tests et CI — équipe verification-team
+# Test and CI review — verification-team
 
-Date : 2026-12-20
-Périmètre : répertoires `tests/`, `ci/` et `.github/workflows` de chaque dépôt sous `/home/claire/GNU-AI/`, plus `.opencore/tests/` et `.opencore/loadtest/` de `GNU-AI-SOFTWARE`.
+Date: 2026-12-20
+Scope: `tests/`, `ci/` and `.github/workflows` directories of each repository under `/home/claire/GNU-AI/`, plus `.opencore/tests/` and `.opencore/loadtest/` of `GNU-AI-SOFTWARE`.
 
-Critères évalués : couverture nominal / erreur, tests de charge, idempotence, reproductibilité, présence de CI.
+Criteria evaluated: nominal/error coverage, load tests, idempotence, reproducibility, CI presence.
 
-## Matrice dépôt → tests trouvés → gaps
+## Matrix repo → tests found → gaps
 
-| Dépôt | Tests trouvés | CI trouvée | Gaps |
+| Repo | Tests found | CI found | Gaps |
 |---|---|---|---|
-| `agent-translator` | 1 test shell nominal (`test_agent.sh`, stub orchestrateur) | aucune (pas de `.github/`, pas de `ci/`) | G1 pas de CI GitHub ; G2 un seul test, aucun cas d'erreur ; G3 pas de fuzz ; G4 pas de test de charge ; G5 pas de test d'idempotence ; G6 pas d'e2e |
-| `data-base-translator` | 10 tests (`make check`) : contrat C, curate C, CLI, protocole, PG, sécurité (injection/malformé), e2e curate, isolation tenant, chiffrement, métriques | `ci/guest-hurd.sh` + `guest-serial.sh` ; `.github/workflows/hurd.yml` (QEMU Hurd réel) | G7 pas de test de charge (concurrence/écritures parallèles) ; G8 idempotence partielle (seul le checksum dupliqué est testé) |
-| `GNU-AI-SOFTWARE` | `.opencore/tests/` = 30 fiches markdown d'agents (définitions, **non exécutables**) ; `.opencore/loadtest/loadtest-multi-users.sh` (30 users + 20 écritures /db concurrentes, résultats 2026-12-20) | `.github/workflows/check.yml` (build + `make check` uniquement) | G9 les fiches `.opencore/tests` ne sont pas des tests automatisés exécutés en CI ; G10 le scénario de charge n'est pas câblé dans un workflow CI |
-| `httpfs-translator` | 8 binaires C (url, json, html, csv, full_stream, range, ranged_reads, helpers) + scripts (smoke, api, api_node, api_e2e, cli, security_api) | `ci/guest-hurd.sh`, `guest-serial.sh` ; `.github/workflows/hurd.yml` | G11 pas de fuzz des parsers (json/html/csv) ; G12 pas de test de charge |
-| `inference-translator` | 19 tests (`make check`) : contrat/fs/client C, CLI, posix, train/eval/promote/release + e2e, canary, flotte, rollback, propositions, sécurité, dc_cli | `.github/workflows/check.yml` + `hurd-vm.yml` (VM Hurd) | G13 pas de test de charge |
-| `neuron-translator` | 4 binaires C (model, regressions, slice, llm) + 3 drivers de fuzz (`fuzz_nn`, `fuzz_cmd`, `fuzz_llm`, seed fixe, ITERS=300/soak 100000) + `test_cli.sh` | aucune (pas de `.github/`, pas de `ci/`) | G14 pas de CI GitHub ; G15 pas de test de charge (le soak fuzz n'est pas un test de charge fonctionnelle) |
-| `orchestrator-translator` | 17 tests (`make check`) : contrat/engine/shard C, fuzz_orc, CLI, orchestrate, PG, agent + e2e, scriptable, sécurité, shard big/llm, multinode, queue, autoscale, canary, autolearn | `ci/guest-hurd.sh`, `guest-serial.sh` ; `.github/workflows/hurd.yml` | G16 pas de test de charge |
-| `hurd` | aucun répertoire `tests/`, `ci/`, `.github/` trouvé | aucune | G17 absence totale de tests et de CI dans ce dépôt |
-| `mistral-vm-debian-hurd` | aucun répertoire `tests/`, `ci/`, `.github/` (scripts guest + `hurd_vm.py` seulement) | aucune | G18 absence totale de tests automatisés du driver VM et de CI |
+| `agent-translator` | 1 nominal shell test (`test_agent.sh`, orchestrator stub) | none (no `.github/`, no `ci/`) | G1 no GitHub CI; G2 single test, no error cases; G3 no fuzzing; G4 no load test; G5 no idempotence test; G6 no e2e |
+| `data-base-translator` | 10 tests (`make check`): C contract, C curate, CLI, protocol, PG, security (injection/malformed), curate e2e, tenant isolation, encryption, metrics | `ci/guest-hurd.sh` + `guest-serial.sh`; `.github/workflows/hurd.yml` (real QEMU Hurd) | G7 no load test (concurrency/parallel writes); G8 partial idempotence (only the duplicate checksum is tested) |
+| `GNU-AI-SOFTWARE` | `.opencore/tests/` = 30 agent markdown sheets (definitions, **non-executable**); `.opencore/loadtest/loadtest-multi-users.sh` (30 users + 20 concurrent /db writes, results 2026-12-20) | `.github/workflows/check.yml` (build + `make check` only) | G9 the `.opencore/tests` sheets are not automated tests run in CI; G10 the load scenario is not wired into a CI workflow |
+| `httpfs-translator` | 8 C binaries (url, json, html, csv, full_stream, range, ranged_reads, helpers) + scripts (smoke, api, api_node, api_e2e, cli, security_api) | `ci/guest-hurd.sh`, `guest-serial.sh`; `.github/workflows/hurd.yml` | G11 no fuzzing of parsers (json/html/csv); G12 no load test |
+| `inference-translator` | 19 tests (`make check`): C contract/fs/client, CLI, posix, train/eval/promote/release + e2e, canary, fleet, rollback, proposals, security, dc_cli | `.github/workflows/check.yml` + `hurd-vm.yml` (Hurd VM) | G13 no load test |
+| `neuron-translator` | 4 C binaries (model, regressions, slice, llm) + 3 fuzz drivers (`fuzz_nn`, `fuzz_cmd`, `fuzz_llm`, fixed seed, ITERS=300/soak 100000) + `test_cli.sh` | none (no `.github/`, no `ci/`) | G14 no GitHub CI; G15 no load test (the soak fuzz is not a functional load test) |
+| `orchestrator-translator` | 17 tests (`make check`): C contract/engine/shard, fuzz_orc, CLI, orchestrate, PG, agent + e2e, scriptable, security, shard big/llm, multinode, queue, autoscale, canary, autolearn | `ci/guest-hurd.sh`, `guest-serial.sh`; `.github/workflows/hurd.yml` | G16 no load test |
+| `hurd` | no `tests/`, `ci/`, `.github/` directory found | none | G17 total absence of tests and CI in this repository |
+| `mistral-vm-debian-hurd` | no `tests/`, `ci/`, `.github/` directory (guest scripts + `hurd_vm.py` only) | none | G18 total absence of automated VM driver tests and CI |
 
-## Évaluation par critère
+## Evaluation by criterion
 
-- **Couverture nominal / erreur** : bonne dans `data-base-translator` (test_security : injection SQL, JSON malformé, nesting profond 5000, garbage binaire), `httpfs-translator` (parsers + security_api), `inference-translator` (19 tests), `orchestrator-translator` (17 tests). Faible dans `agent-translator` (1 test nominal seul).
-- **Tests de charge** : un seul scénario existe (`GNU-AI-SOFTWARE/.opencore/loadtest/`, 30 utilisateurs / 20 écritures concurrentes, exécuté manuellement le 2026-12-20) ; aucun test de charge dans les 7 translators ni dans `hurd` / `mistral-vm-debian-hurd`, et aucun n'est intégré à une CI.
-- **Idempotence** : testée seulement via le checksum dupliqué (`data-base-translator`) et la commande `replay` (`orchestrator-translator`) ; aucun test de ré-exécution complète d'une suite ou d'un déploiement rejoué.
-- **Reproductibilité** : bonne — seeds fixés dans les fuzz (`random.seed(20261130)`), harness maison déterministe, images Hurd épinglées (`debian-hurd-amd64-20260314.img`, cache CI à clé fixe).
-- **CI** : workflows Hurd QEMU présents pour `data-base-translator`, `httpfs-translator`, `orchestrator-translator`, `inference-translator` (+ `check.yml` pour ce dernier et `GNU-AI-SOFTWARE`) ; absents pour `agent-translator`, `neuron-translator`, `hurd`, `mistral-vm-debian-hurd`.
+- **Nominal/error coverage**: good in `data-base-translator` (test_security: SQL injection, malformed JSON, deep nesting 5000, binary garbage), `httpfs-translator` (parsers + security_api), `inference-translator` (19 tests), `orchestrator-translator` (17 tests). Weak in `agent-translator` (1 nominal test only).
+- **Load tests**: a single scenario exists (`GNU-AI-SOFTWARE/.opencore/loadtest/`, 30 users / 20 concurrent writes, run manually on 2026-12-20); no load test in the 7 translators nor in `hurd` / `mistral-vm-debian-hurd`, and none is integrated into a CI.
+- **Idempotence**: tested only via the duplicate checksum (`data-base-translator`) and the `replay` command (`orchestrator-translator`); no test of full re-execution of a suite or a replayed deployment.
+- **Reproducibility**: good — fixed seeds in the fuzzers (`random.seed(20261130)`), deterministic home-made harness, pinned Hurd images (`debian-hurd-amd64-20260314.img`, fixed-key CI cache).
+- **CI**: Hurd QEMU workflows present for `data-base-translator`, `httpfs-translator`, `orchestrator-translator`, `inference-translator` (+ `check.yml` for the latter and `GNU-AI-SOFTWARE`); absent for `agent-translator`, `neuron-translator`, `hurd`, `mistral-vm-debian-hurd`.
 
-## Synthèse
+## Summary
 
-18 gaps au total (G1–G18). Prioritaires : CI manquante pour `agent-translator` et `neuron-translator` (G1, G14), tests de charge absent des translators et non câblé en CI (G4, G7, G10, G12–G13, G15–G16), fuzz absent des parsers httpfs (G11), absence totale de tests pour `hurd` et `mistral-vm-debian-hurd` (G17, G18).
+18 gaps total (G1–G18). Priorities: missing CI for `agent-translator` and `neuron-translator` (G1, G14), load tests missing from the translators and not wired into CI (G4, G7, G10, G12–G13, G15–G16), fuzzing missing from httpfs parsers (G11), total absence of tests for `hurd` and `mistral-vm-debian-hurd` (G17, G18).

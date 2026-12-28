@@ -1,45 +1,45 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 
-# Phase 9.5 — Souveraineté (Sovereignty)
+# Phase 9.5 — Sovereignty
 
-> **Acceptance criterion** (feuille de route): `scripts/release.sh produit des artefacts bit-identiques`
+> **Acceptance criterion** (roadmap): `scripts/release.sh produces bit-identical artifacts`
 
-## Objectifs
+## Objectives
 
-1. **100 % GPLv3+** — chaque fichier source porte `SPDX-License-Identifier: GPL-3.0-or-later`
-2. **Build reproductible** — deux builds du même commit produisent le même SHA-256
-3. **Miroirs internes** — aucune dépendance réseau externe en production
-4. **SBOM** — Software Bill of Materials généré à chaque release
+1. **100 % GPLv3+** — every source file carries `SPDX-License-Identifier: GPL-3.0-or-later`
+2. **Reproducible build** — two builds of the same commit produce the same SHA-256
+3. **Internal mirrors** — no external network dependency in production
+4. **SBOM** — Software Bill of Materials generated at each release
 
-## 1. Licence GPLv3+
+## 1. GPLv3+ license
 
-Vérification automatique : `scripts/test_license.sh <repo>`
+Automatic check: `scripts/test_license.sh <repo>`
 
 ```bash
-# Scan tous les dépôts
+# Scan all repos
 for d in /path/to/GNU-AI/*/; do
     scripts/test_license.sh "$d" || echo "VIOLATION in $d"
 done
 ```
 
-## 2. Build reproductible
+## 2. Reproducible build
 
 ```bash
-# Deux builds du même commit = même sha256
+# Two builds of the same commit = same sha256
 scripts/reproducible-build.sh data-base-translator /tmp/b1.tar.gz
 scripts/reproducible-build.sh data-base-translator /tmp/b2.tar.gz
-sha256sum /tmp/b1.tar.gz /tmp/b2.tar.gz  # identique ✅
+sha256sum /tmp/b1.tar.gz /tmp/b2.tar.gz  # identical ✅
 ```
 
-Mécanismes :
-- `SOURCE_DATE_EPOCH` = date du dernier commit git
-- `git archive` (ordre trié, pas de mtimes)
+Mechanisms :
+- `SOURCE_DATE_EPOCH` = date of the last git commit
+- `git archive` (sorted order, no mtimes)
 - `tar --sort=name --mtime=@$EPOCH --owner=0 --group=0`
-- `gzip -n` (pas de timestamp dans l'en-tête gzip)
+- `gzip -n` (no timestamp in the gzip header)
 - `LANG=C LC_ALL=C TZ=UTC`
 
-Test : `scripts/test_reproducible.sh <repo>` (build twice, compare sha256)
+Test: `scripts/test_reproducible.sh <repo>` (build twice, compare sha256)
 
 ## 3. SBOM (CycloneDX)
 
@@ -47,39 +47,39 @@ Test : `scripts/test_reproducible.sh <repo>` (build twice, compare sha256)
 python3 scripts/generate-sbom.py data-base-translator sbom.json
 ```
 
-Contient : chaque fichier + son license SPDX + son SHA-256.
+Contains: each file + its SPDX license + its SHA-256.
 
-## 4. Miroirs internes
+## 4. Internal mirrors
 
-Voir `deploy/mirrors/README.md` et `deploy/mirrors/deploy-mirrors.sh`.
+See `deploy/mirrors/README.md` and `deploy/mirrors/deploy-mirrors.sh`.
 
-- **Git** : miroirs bare de tous les repos GNU-AI
-- **APT** : miroir Debian local (debmirror)
-- **Releases** : tarballs + .sha256 + .sig + SBOM
+- **Git**: bare mirrors of all GNU-AI repos
+- **APT**: local Debian mirror (debmirror)
+- **Releases**: tarballs + .sha256 + .sig + SBOM
 
-## 5. Vérification d'une release
+## 5. Verifying a release
 
 ```bash
-# 1. Vérifier la signature GPG
+# 1. Verify the GPG signature
 gpg --verify release.tar.gz.sig release.tar.gz
 
-# 2. Vérifier le checksum
+# 2. Verify the checksum
 sha256sum -c release.tar.gz.sha256
 
-# 3. Vérifier le SBOM (tous les fichiers GPL)
+# 3. Verify the SBOM (all files GPL)
 python3 -c "import json; sbom=json.load(open('sbom.json')); \
     bad=[c for c in sbom['components'] if 'GPL' not in c['license']]; \
     print('VIOLATIONS:', bad) if bad else print('✅ All GPL')"
 
-# 4. Rebuild et comparer
+# 4. Rebuild and compare
 scripts/reproducible-build.sh . /tmp/rebuild.tar.gz
-sha256sum release.tar.gz /tmp/rebuild.tar.gz  # identique ✅
+sha256sum release.tar.gz /tmp/rebuild.tar.gz  # identical ✅
 ```
 
 ## Tests
 
-| Test | Commande | Critère |
-|------|----------|---------|
-| License | `scripts/test_license.sh <repo>` | 0 violation GPL |
-| Reproductibilité | `scripts/test_reproducible.sh <repo>` | sha256 identique |
-| SBOM | `python3 scripts/generate-sbom.py <repo> /tmp/sbom.json` | JSON valide, toutes licences GPL |
+| Test | Command | Criterion |
+|------|----------|----------|
+| License | `scripts/test_license.sh <repo>` | 0 GPL violations |
+| Reproducibility | `scripts/test_reproducible.sh <repo>` | identical sha256 |
+| SBOM | `python3 scripts/generate-sbom.py <repo> /tmp/sbom.json` | valid JSON, all licenses GPL |

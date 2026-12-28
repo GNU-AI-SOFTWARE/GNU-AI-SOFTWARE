@@ -43,7 +43,7 @@ def download(url, dest):
     tmp.replace(dest)
     return dest
 
-CHUNK = 20000  # lignes par save : borne la mémoire (pas de read_table entier)
+CHUNK = 20000  # lines per save : bounds memory (no whole read_table)
 
 def main():
     total = 0
@@ -53,7 +53,7 @@ def main():
         path = download(url, dest)
         pf = pq.ParquetFile(path)
         n = pf.metadata.num_rows
-        # reprise : saute les lignes déjà ingérées pour ce split
+        # resume : skip lines already ingested for this split
         base0 = li.db_load()
         deja = sum(1 for v in base0.get("contexte", {}).values()
                    if isinstance(v, dict) and v.get("type") == "hf"

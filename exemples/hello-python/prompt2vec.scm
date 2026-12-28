@@ -1,6 +1,6 @@
-;;; prompt2vec.scm — port Lisp (Scheme R7RS) de prompt2vec.py :
-;;; vectorise un prompt texte en vecteur d'entrée pour GNU AI
-;;; (même histogramme d'octets normalisé que scripts/make-training-cache.py).
+;;; prompt2vec.scm — Lisp port (Scheme R7RS) of prompt2vec.py :
+;;; vectorize a text prompt into an input vector for GNU AI
+;;; (same normalized byte histogram as scripts/make-training-cache.py).
 ;;;
 ;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;; SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>

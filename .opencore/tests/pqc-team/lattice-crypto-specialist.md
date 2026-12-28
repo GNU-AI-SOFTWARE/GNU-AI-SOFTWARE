@@ -1,19 +1,19 @@
-# Tests — Lattice Crypto Specialist (équipe pqc-team)
+# Tests — Lattice Crypto Specialist (team pqc-team)
 
-Agent source : `.opencode/agents/pqc-team/lattice-crypto-specialist.md`
+Agent source: `.opencode/agents/pqc-team/lattice-crypto-specialist.md`
 
-## Cas de test
+## Test cases
 
-1. **Lattice** : tests de vecteurs connus (NIST) Kyber/Dilithium/Falcon
-2. **Sizes** : clés/signatures conformes aux spec (octets exacts)
+1. **Lattice**: known-answer tests (NIST) Kyber/Dilithium/Falcon
+2. **Sizes**: keys/signatures conform to spec (exact bytes)
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

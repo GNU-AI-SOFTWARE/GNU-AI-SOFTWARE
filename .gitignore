@@ -7,3 +7,7 @@ docs/presentation.snm
 docs/presentation.toc
 docs/presentation.vrb
 __pycache__/
+
+# generated prompt outputs of the exemples (sortie-prompt.*)
+exemples/**/sortie-prompt.py
+exemples/**/sortie-prompt.txt

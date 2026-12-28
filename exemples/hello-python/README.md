@@ -3,41 +3,41 @@ SPDX-License-Identifier: GPL-3.0-or-later
 SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 -->
 
-# Exemple — appel conditionnel : « hello world » en Python
+# Example — conditional call: « hello world » in Python
 
-Cet exemple montre le protocole **scriptable** de GNU AI : chaque
-appel est **une ligne JSON écrite sur le nœud, une ligne JSON lue en
-retour**, et la logique conditionnelle vit dans le script appelant
-(pas dans le translator).
+This example shows the **scriptable** protocol of GNU AI: each
+call is **one JSON line written to the node, one JSON line read
+back**, and the conditional logic lives in the calling script
+(not in the translator).
 
-## Scénario
+## Scenario
 
-Écrire un « hello world » en Python avec GNU AI, **avec entraînement
-préalable sur différentes sources HuggingFace** quand aucun modèle
-entraîné n'est disponible :
+Write a « hello world » in Python with GNU AI, **with prior training
+on different HuggingFace sources** when no trained model
+is available :
 
 ```
-{"command": "status"}                     → la flotte répond ?
-   SI modèle .nn disponible               → chargement sur /llm1
-   SINON                                  → train-hf.sh (3 sources HF)
-run {vecteur du prompt "hello world…"}    → soumission à la flotte
-{"command": "result"}                     → la réponse du run
+{"command": "status"}                     → is the fleet answering ?
+   IF a .nn model is available            → load it on /llm1
+   ELSE                                  → train-hf.sh (3 HF sources)
+run {vector of the "hello world…" prompt}  → submitted to the fleet
+{"command": "result"}                     → the run's answer
 ```
 
-## Fichiers
+## Files
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `hello-python.sh` | l'exemple d'**appel conditionnel** sur `/orchestrate` (4 commandes JSON) |
-| `hello-python.scm` + `gnuai.scm` | **le même exemple en Scheme pur (R7RS)** : `cond`/`let`/`map` pilotent les appels, chaque commande est une S-expression (`(run #:instances 1 … #:aggregate mean)`) |
-| `train-hf.sh` | entraînement multi-sources HuggingFace → modèle `.nn` |
-| `prompt2vec.py` | vectorise le prompt texte (histogramme d'octets, comme `scripts/make-training-cache.py`) |
+| `hello-python.sh` | the **conditional call** example on `/orchestrate` (4 JSON commands) |
+| `hello-python.scm` + `gnuai.scm` | **the same example in pure Scheme (R7RS)**: `cond`/`let`/`map` drive the calls, each command is an S-expression (`(run #:instances 1 … #:aggregate mean)`) |
+| `train-hf.sh` | multi-source HuggingFace training → `.nn` model |
+| `prompt2vec.py` | vectorizes the text prompt (byte histogram, like `scripts/make-training-cache.py`) |
 
-## Appels en syntaxe Scheme
+## Calls in Scheme syntax
 
-Toute ligne commençant par `(` est lue comme une **S-expression R7RS**
-par `/orchestrate` et `/db` : mêmes commandes, mêmes mots-clés qu'en
-JSON préfixés par `#:`, mêmes bornes, mêmes réponses JSON :
+Any line starting with `(` is read as an **R7RS
+S-expression** by `/orchestrate` and `/db`: same commands, same keywords as
+JSON prefixed with `#:`, same bounds, same JSON answers :
 
 ```scheme
 (status)
@@ -48,49 +48,49 @@ JSON préfixés par `#:`, mêmes bornes, mêmes réponses JSON :
 
 ```console
 $ guile -L . hello-python.scm -- ../../orchestrator-translator/src/orchestrator-translator
-[1] status : {"run_id": 0, "state": "idle", ...}
-[2] aucun modèle — branche entraînement : sh train-hf.sh
-[3] run soumis : {"run_id": 1, "state": "done", "output": "[0.9]", ...}
-[4] résultat du run : {"run_id": 1, "state": "done", ...}
+[1] status: {"run_id": 0, "state": "idle", ...}
+[2] no model — training branch: sh train-hf.sh
+[3] run submitted: {"run_id": 1, "state": "done", "output": "[0.9]", ...}
+[4] run result: {"run_id": 1, "state": "done", ...}
 ```
 
-## Utilisation
+## Usage
 
-Mode vérification (tout host POSIX, sans Hurd ni PostgreSQL — le même
-moteur sur les flux standard) :
+Verification mode (any POSIX host, without Hurd or PostgreSQL — the same
+engine on standard streams) :
 
 ```console
 $ sh hello-python.sh ../../orchestrator-translator/src/orchestrator-translator
-[1] status OK — flotte en ligne : {"run_id": 0, ...}
-[2] aucun modèle fourni — branche conditionnelle : entraînement HuggingFace
-[3] prompt : "ecris un hello world en python"
-    vecteur (10) : [0.043, 0.087, ...]
-    run soumis : {"run_id": 1, "state": "submitted"}
-[4] résultat du run : {"run_id": 1, "state": "done", "output": [...]}
+[1] status OK — fleet online: {"run_id": 0, ...}
+[2] no model provided — conditional branch: HuggingFace training
+[3] prompt: "ecris un hello world en python"
+    vector (10): [0.043, 0.087, ...]
+    run submitted: {"run_id": 1, "state": "submitted"}
+[4] run result: {"run_id": 1, "state": "done", "output": [...]}
 ```
 
-Avec un modèle entraîné (entraînement multi-sources HF d'abord) :
+With a trained model (multi-source HF training first) :
 
 ```console
-$ sh train-hf.sh                                   # 3 sources HF → model-hello-python.nn
-$ sh hello-python.sh /orchestrate model-hello-python.nn   # mode Hurd, nœud monté
+$ sh train-hf.sh                                   # 3 HF sources → model-hello-python.nn
+$ sh hello-python.sh /orchestrate model-hello-python.nn   # Hurd mode, mounted node
 ```
 
-## Les 3 sources HuggingFace de `train-hf.sh`
+## The 3 HuggingFace sources of `train-hf.sh`
 
-| Source | Dataset HF | Contenu |
+| Source | HF dataset | Content |
 |---|---|---|
-| python | `iamtarun/python_code_instructions_18k_alpaca` | instructions → code Python |
-| général | `llamafactory/tiny-supervised-dataset` | instructions EN variées |
-| français | `kloodia/alpaca_french` | instructions FR (Alpaca) |
+| python | `iamtarun/python_code_instructions_18k_alpaca` | instructions → Python code |
+| general | `llamafactory/tiny-supervised-dataset` | varied EN instructions |
+| french | `kloodia/alpaca_french` | FR instructions (Alpaca) |
 
-Téléchargées en NDJSON `{"source_url", "content", "checksum"}`, ingérées
- dans `/db` (`training_data`, dédupliquées par SHA-256), puis un modèle
-`.nn` est entraîné sur l'ensemble fusionné via `scripts/train-from-hf.sh`.
+Downloaded as NDJSON `{"source_url", "content", "checksum"}`, ingested
+ into `/db` (`training_data`, deduplicated by SHA-256), then a
+`.nn` model is trained on the merged set via `scripts/train-from-hf.sh`.
 
-## Variables d'environnement
+## Environment variables
 
-`PROMPT` (défaut « ecris un hello world en python »), `TOPOLOGY`
-(`10,20,5`), `N_IN` (10), `HELLO_AUTO_TRAIN=1` pour lancer
-automatiquement `train-hf.sh` dans la branche conditionnelle,
-`EPOCHS`, `MODEL_OUT`, `SAMPLE` pour l'entraînement.
+`PROMPT` (default « ecris un hello world en python »), `TOPOLOGY`
+(`10,20,5`), `N_IN` (10), `HELLO_AUTO_TRAIN=1` to automatically launch
+`train-hf.sh` in the conditional branch,
+`EPOCHS`, `MODEL_OUT`, `SAMPLE` for the training.

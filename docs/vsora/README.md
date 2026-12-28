@@ -3,38 +3,38 @@ SPDX-License-Identifier: GPL-3.0-or-later
 SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 -->
 
-# Documents Vsora (Jotunn8 / AD1028)
+# Vsora documents (Jotunn8 / AD1028)
 
-Emplacement réservé pour la **datasheet Jotunn8** et toute documentation
-technique reçue de VSORA (Meudon-la-Forêt).
+Reserved location for the **Jotunn8 datasheet** and any
+technical documentation received from VSORA (Meudon-la-Forêt).
 
-## État
+## Status
 
-- Demande effectuée auprès de VSORA (formulaire « Download Datasheet » de
-  https://vsora.com/jotunn8/ , ou contact direct press@vsora.com).
-- **En attente de réception.** Dès réception, déposer ici :
-  - `jotunn8-datasheet.pdf` — datasheet officielle Jotunn8 ;
-  - éventuellement `sdk-doc/` — documentation SDK/toolchain (généralement
-    sous NDA, à ne **pas** publier si la licence l'interdit).
+- Request made to VSORA (« Download Datasheet » form at
+  https://vsora.com/jotunn8/ , or direct contact press@vsora.com).
+- **Pending receipt.** On receipt, file here :
+  - `jotunn8-datasheet.pdf` — official Jotunn8 datasheet ;
+  - possibly `sdk-doc/` — SDK/toolchain documentation (generally
+    under NDA, do **not** publish if the license forbids it).
 
-## Provenance à remplir à la réception
+## Provenance to fill in on receipt
 
-| Champ | Valeur |
+| Field | Value |
 |---|---|
-| Source (URL ou contact) | en attente |
-| Date de réception | en attente |
-| Licence / conditions de redistribution | à vérifier avant tout commit du PDF |
-| Version du document | en attente |
+| Source (URL or contact) | pending |
+| Date of receipt | pending |
+| License / redistribution conditions | to check before any PDF commit |
+| Document version | pending |
 
-> Règle : ne commiter le PDF que si sa licence autorise la redistribution
-> publique (dépôt GPLv3+). Sinon, garder le PDF hors dépôt et ne commiter
-> ici que cette fiche de provenance + le lien public.
+> Rule: only commit the PDF if its license allows public
+> redistribution (GPLv3+ repo). Otherwise, keep the PDF out of the repo and only
+> commit here this provenance sheet + the public link.
 
-## Références publiques déjà connues
+## Already known public references
 
-- Page produit : https://vsora.com/jotunn8/ (datasheet derrière formulaire)
-- Chiffres relayés par la presse : 3 200 TFLOPS fp8, 288 Go HBM3e
-  (~8 To/s), 5 nm TSMC, packaging 2.5D (8 chiplets calcul + 8 chiplets
-  HBM3e), PCIe Gen5 ; serveur Ymir 4U (8x Jotunn8, 25,6 PFLOPS, 2,3 To,
-  9 kW) ; rack Gustav (205 PFLOPS, 18,4 To, 80 kW).
-- Voir `../feuille-de-route-vsora-datacenter.md` (phase 0 : portage Hurd).
+- Product page: https://vsora.com/jotunn8/ (datasheet behind the form)
+- Figures relayed by the press: 3 200 TFLOPS fp8, 288 GB HBM3e
+  (~8 TB/s), 5 nm TSMC, 2.5D packaging (8 compute chiplets + 8
+  HBM3e chiplets), PCIe Gen5 ; Ymir 4U server (8x Jotunn8, 25.6 PFLOPS, 2.3 TB,
+  9 kW) ; Gustav rack (205 PFLOPS, 18.4 TB, 80 kW).
+- See `../feuille-de-route-vsora-datacenter.md` (phase 0: Hurd port).

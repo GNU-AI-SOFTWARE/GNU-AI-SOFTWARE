@@ -1,19 +1,19 @@
-# Ingestion HuggingFace — 2026-12-20
+# HuggingFace ingestion — 2026-12-20
 
-Données d'entraînement chargées depuis HuggingFace (Salesforce/wikitext,
-corpus canonique) dans la base workspace `~/db/workspace.json` :
+Training data loaded from HuggingFace (Salesforce/wikitext,
+canonical corpus) into the workspace store `~/db/workspace.json`:
 
-| Config | Splits | Enregistrements |
+| Config | Splits | Records |
 |---|---|---|
-| wikitext-2-raw-v1 | train/validation/test | ~36 500 (complet) |
+| wikitext-2-raw-v1 | train/validation/test | ~36 500 (complete) |
 | wikitext-103-raw-v1 | train (2 shards) + validation + test | ~608 000 |
-| **Total** | | **644 862 enregistrements** (~513 Mo JSON) |
+| **Total** | | **644 862 records** (~513 MiB JSON) |
 
-- Parquet téléchargés (refs/convert/parquet) et mis en cache : `~/db/hf/…`
-- Chaque entrée : `type=hf`, `url=hf://datasets/Salesforce/wikitext/<config>/<split>#<n>`,
-  `checksum` SHA-256, `contenu` texte — ingérée via `launch_inference.py`
-  (verrou flock + écriture atomique).
-- Scripts : `scripts/hf_ingest.py`, `scripts/hf_ingest_rest.py` (reprise par row groups).
-- Note : la VM Hurd (QEMU) a perdu son FS après plusieurs crashes du nœud `/db` ;
-  le miroir PostgreSQL de la VM n'a pas pu être finalisé — la base source de vérité
-  reste `~/db/workspace.json` côté hôte.
+- Parquets downloaded (refs/convert/parquet) and cached: `~/db/hf/…`
+- Each entry: `type=hf`, `url=hf://datasets/Salesforce/wikitext/<config>/<split>#<n>`,
+  SHA-256 `checksum`, text `contenu` — ingested via `launch_inference.py`
+  (flock lock + atomic write).
+- Scripts: `scripts/hf_ingest.py`, `scripts/hf_ingest_rest.py` (row-group resume).
+- Note: the Hurd VM (QEMU) lost its FS after several `/db` node crashes;
+  the VM's PostgreSQL mirror could not be finalized — the source of truth remains
+  `~/db/workspace.json` on the host.

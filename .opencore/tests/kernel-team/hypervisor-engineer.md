@@ -1,19 +1,19 @@
-# Tests — Hypervisor Engineer (équipe kernel-team)
+# Tests — Hypervisor Engineer (team kernel-team)
 
-Agent source : `.opencode/agents/kernel-team/hypervisor-engineer.md`
+Agent source: `.opencode/agents/kernel-team/hypervisor-engineer.md`
 
-## Cas de test
+## Test cases
 
-1. **VM imbriquée** : 4 invités concurrents, pas de fuite de mémoire hôte
-2. **EPT/NPT** : test de traduction d'adresses sous charge
+1. **Nested VM**: 4 concurrent guests, no host memory leak
+2. **EPT/NPT**: address translation test under load
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

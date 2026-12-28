@@ -3,87 +3,87 @@ SPDX-License-Identifier: GPL-3.0-or-later
 SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 -->
 
-# Revue d'architecture globale — Chief Engineer Review
+# Global architecture review — Chief Engineer Review
 
 **Date** : 2026-12-20
-**Périmètre** : `GNU-AI-SOFTWARE` (v0.2.0), `launch_inference.py`, les six translators (`data-base`, `neuron`, `orchestrator`, `httpfs`, `inference`, `agent`), contrats des nœuds POSIX `/db`, `/inference`, `/orchestrate`, `/llm1..N`, `/agent`, `/web`.
-**Méthode** : lecture complète des README/SPEC/contrats, analyse croisée des flux de données inter-translators, vérification des limites et cohrences de protocoles.
+**Scope**: `GNU-AI-SOFTWARE` (v0.2.0), `launch_inference.py`, the six translators (`data-base`, `neuron`, `orchestrator`, `httpfs`, `inference`, `agent`), contracts of the POSIX nodes `/db`, `/inference`, `/orchestrate`, `/llm1..N`, `/agent`, `/web`.
+**Method**: complete reading of README/SPEC/contracts, cross-analysis of inter-translator data flows, verification of protocol limits and consistency.
 
 ---
 
-## 1. Vue d'ensemble de GNU-AI-SOFTWARE
+## 1. Overview of GNU-AI-SOFTWARE
 
-### 1.1 Rôle du dépôt
+### 1.1 Role of the repository
 
-`GNU-AI-SOFTWARE` est le dépôt **orchestrateur de la distribution** : il ne contient pas de code C de translator, mais tout l'outillage de build, déploiement, CI, benchmarks, tests de souveraineté et documentation transverse. C'est le « meta-paquet » qui installe et monte la pile complète sur une VM Hurd.
+`GNU-AI-SOFTWARE` is the **distribution orchestrator** repository: it contains no translator C code, but all the build, deployment, CI, benchmarks, sovereignty tests and cross-cutting documentation tooling. It is the « meta-package » that installs and mounts the full stack on a Hurd VM.
 
 ### 1.2 Structure
 
-| Répertoire | Contenu | Évaluation |
+| Directory | Contents | Assessment |
 |---|---|---|
-| `README.md` | Splash image uniquement (271 octets) | ⚠️ Pas de doc d'entrée — le vrai README est dans `docs/SYNTHESE.md` |
-| `VERSION` | `0.2.0` — semver unique, source de vérité | ✅ conforme à `docs/VERSIONING.md` |
-| `scripts/` | 17 scripts (1994 lignes) : install, release, deploy-canary, promote-fleet, rollback-fleet, SBOM, tests | ✅ Couvre tout le cycle de vie (phases 7-9) |
-| `deploy/` | `mirrors/` (souveraineté réseau), `prometheus/` (métriques + alerting) | ✅ Phase 9.4/9.5 adressée |
-| `benchmarks/` | `unit-tests.sh`, `loadtest-hurd.sh`, `security-tests.sh`, `neuron-microbench.c` | ✅ Harnais complet, seuils de non-régression |
-| `docs/` | 9 documents : SYNTHESE, SOUVERAINETE, VERSIONING, feuille de route Vsora, GUIDE-VM, BENCHMARKS, etc. | ✅ Documentation vivante et à jour |
-| `src/` | `debuglog.c`/`debuglog.h` — logging partagé | ✅ Utilitaire minimal |
-| `.github/workflows/check.yml` | CI Linux (5 translators) + Hurd QEMU (build + unit + loadtest) | ✅ Double CI host/VM |
-| `.opencore/` | `reviews/`, `loadtest/`, `tests/` — revues et tests internes | ✅ Gouvernance en place |
+| `README.md` | Splash image only (271 bytes) | ⚠️ No entry-point doc — the real README is in `docs/SYNTHESE.md` |
+| `VERSION` | `0.2.0` — single semver, source of truth | ✅ conforms to `docs/VERSIONING.md` |
+| `scripts/` | 17 scripts (1994 lines): install, release, deploy-canary, promote-fleet, rollback-fleet, SBOM, tests | ✅ Covers the whole lifecycle (phases 7-9) |
+| `deploy/` | `mirrors/` (network sovereignty), `prometheus/` (metrics + alerting) | ✅ Phase 9.4/9.5 addressed |
+| `benchmarks/` | `unit-tests.sh`, `loadtest-hurd.sh`, `security-tests.sh`, `neuron-microbench.c` | ✅ Complete harness, non-regression thresholds |
+| `docs/` | 9 documents: SYNTHESE, SOUVERAINETE, VERSIONING, Vsora roadmap, GUIDE-VM, BENCHMARKS, etc. | ✅ Living, up-to-date documentation |
+| `src/` | `debuglog.c`/`debuglog.h` — shared logging | ✅ Minimal utility |
+| `.github/workflows/check.yml` | Linux CI (5 translators) + Hurd QEMU (build + unit + loadtest) | ✅ Dual CI host/VM |
+| `.opencore/` | `reviews/`, `loadtest/`, `tests/` — internal reviews and tests | ✅ Governance in place |
 
-### 1.3 install.sh — point d'entrée critique
+### 1.3 install.sh — critical entry point
 
-`scripts/install.sh` (318 lignes) est le script de montage complet. Il :
-1. Configure APT (Hurd ports sid + unreleased)
-2. Installe les dépendances (gcc, PostgreSQL, libpq, libcurl, libmicrohttpd)
-3. Crée la base `gnuai` + user `gnuai` (trust localhost)
-4. Compile les 6 translators via `build_repo()`
-5. Monte les nœuds : `/db`, `/orchestrate`, `/agent`, `/web`
-6. Lance `gnuai-api` sur le port 18080
-7. Vérifie chaque nœud (status, modèle chargé sur `/llm1..N`)
+`scripts/install.sh` (318 lines) is the full setup script. It:
+1. Configures APT (Hurd sid + unreleased ports)
+2. Installs dependencies (gcc, PostgreSQL, libpq, libcurl, libmicrohttpd)
+3. Creates the `gnuai` database + `gnuai` user (trust localhost)
+4. Compiles the 6 translators via `build_repo()`
+5. Mounts the nodes: `/db`, `/orchestrate`, `/agent`, `/web`
+6. Starts `gnuai-api` on port 18080
+7. Checks each node (status, model loaded on `/llm1..N`)
 
-**Points forts** : idempotent (`settrans -g` avant `-a`), vérifications post-montée, chargement du modèle sur tous les `/llm`.
-**Point de vigilance** : la base PostgreSQL est créée en `trust` (dev/test uniquement — commenté dans le code).
+**Strengths**: idempotent (`settrans -g` before `-a`), post-mount checks, model loaded on all `/llm`s.
+**Point of attention**: the PostgreSQL database is created in `trust` (dev/test only — commented in the code).
 
 ---
 
-## 2. launch_inference.py — workspace ontologique personnel
+## 2. launch_inference.py — personal ontological workspace
 
-### 2.1 Rôle
+### 2.1 Role
 
-Script Python autonome (398 lignes, exécutable `~/launch_inference.py`) qui gère un **workspace ontologique GTD** dans `~/workspace` avec 5 branches (`inbox`, `projets`, `casquettes`, `developpement-personnel`, `contexte`) et une base JSON dans `~/db/workspace.json`.
+Self-contained Python script (398 lines, executable `~/launch_inference.py`) that manages a **GTD ontological workspace** in `~/workspace` with 5 branches (`inbox`, `projets`, `casquettes`, `developpement-personnel`, `contexte`) and a JSON store in `~/db/workspace.json`.
 
-### 2.2 Commandes
+### 2.2 Commands
 
 `init`, `note`, `list`, `branche`, `db put/get`, `url`, `auto`, `install-cron`, `inbox`, `projet`, `casquette`.
 
-### 2.3 Cohérence avec la pile Hurd
+### 2.3 Consistency with the Hurd stack
 
-Le script partage le point de montage `~/db` avec le `data-base-translator` Hurd (même répertoire `~/db`, mais fichier `workspace.json` distinct de la base PostgreSQL). C'est un **client léger** du paradigme « tout est fichier » : il écrit/lie des JSON dans `~/db` comme le ferait un utilisateur du nœud `/db`.
+The script shares the `~/db` mount point with the Hurd `data-base-translator` (same `~/db` directory, but a `workspace.json` file distinct from the PostgreSQL database). It is a **lightweight client** of the « tout est fichier » paradigm: it writes/reads JSON in `~/db` just as a user of the `/db` node would.
 
-### 2.4 Findings (hérités de la revue 2026-12-20)
+### 2.4 Findings (inherited from the 2026-12-20 review)
 
-- 🔴 `db_save` non atomique, sans verrou → risque de corruption en concurrent
-- 🔴 Clé horodatée à la seconde → collision en même seconde
-- 🟡 `fetch_url` accepte `file://` → lecture de fichiers locaux
-- 🟡 `auto_ingest` : une URL injoignable bloque la file
+- 🔴 `db_save` non-atomic, no lock → corruption risk under concurrency
+- 🔴 Second-resolution timestamp key → collision within the same second
+- 🟡 `fetch_url` accepts `file://` → local file read
+- 🟡 `auto_ingest`: one unreachable URL blocks the queue
 
-Ces findings restent valides et sont documentés dans `.opencore/reviews/review-2026-12-20.md`.
+These findings remain valid and are documented in `.opencore/reviews/review-2026-12-20.md`.
 
 ---
 
-## 3. Architecture inter-translators et cohérence
+## 3. Inter-translator architecture and consistency
 
-### 3.1 Graphe de dépendances
+### 3.1 Dependency graph
 
 ```
 launch_inference.py ──► ~/db/workspace.json (local, autonome)
                               │
-                              ▼ (même répertoire ~/db, base différente)
+                              ▼ (same ~/db directory, different store)
                          /db ◄── data-base-translator ──► PostgreSQL
                           ▲         ▲
                           │         │
-  /inference ──► /orchestrate ──┘ (écrit runs, run_instances, training_data, etc.)
+  /inference ──► /orchestrate ──┘ (writes runs, run_instances, training_data, etc.)
      ▲              │
      │              ├──► /llm1..N (neuron-translator, instances de calcul)
      │              │      - topologie, input, read output
@@ -97,89 +97,89 @@ launch_inference.py ──► ~/db/workspace.json (local, autonome)
   gnuai-api (:18080) ──► /orchestrate + /db (HTTP/JSON)
 ```
 
-### 3.2 Contrats des nœuds POSIX
+### 3.2 POSIX node contracts
 
-| Nœud | Translator | Protocole | Limites clés |
+| Node | Translator | Protocol | Key limits |
 |---|---|---|---|
-| `/db` | data-base-translator (trivfs) | 1 ligne JSON in → 1 ligne JSON out | `DBT_MAX_LINE` = 256 Kio, tables gelées : runs, run_instances, training_data, incidents, ingest_jobs, aggregator_state, feedback, models, curated, eval_runs, fix_proposals + users/access_keys/auth_failures |
-| `/orchestrate` | orchestrator-translator (netfs) | commande JSON line → status/result en fichiers | `ORC_MAX_LINE` = 64 Kio, `ORC_MAX_INSTANCES` = 64, `ORC_MAX_INPUT` = 64 valeurs |
-| `/llm<N>` | neuron-translator (trivfs) | commande texte (topology/input/load/save/gen) → status texte | 2-8 couches, ≤ 65535 neurones/couche (dense), ≤ 1M (sparsique v3), commande ≤ 1 MiB |
-| `/inference` | inference-translator (netfs) | arborescence fixe : prompt/request/urls/task/params/status/version | prompt → JSON type 1 parsé, task détecté par regex |
-| `/agent` | agent-translator (trivfs) | prompt JSON → /orchestrate agent loop | budget compute configurable, tools allowlist |
-| `/web` | httpfs-translator (netfs) | arbre URL → content/headers/status | read-only, 64 Kio blocks, cache MRU 64 entrées |
+| `/db` | data-base-translator (trivfs) | 1 JSON line in → 1 JSON line out | `DBT_MAX_LINE` = 256 KiB, frozen tables: runs, run_instances, training_data, incidents, ingest_jobs, aggregator_state, feedback, models, curated, eval_runs, fix_proposals + users/access_keys/auth_failures |
+| `/orchestrate` | orchestrator-translator (netfs) | JSON command line → status/result in files | `ORC_MAX_LINE` = 64 KiB, `ORC_MAX_INSTANCES` = 64, `ORC_MAX_INPUT` = 64 values |
+| `/llm<N>` | neuron-translator (trivfs) | text command (topology/input/load/save/gen) → text status | 2-8 layers, ≤ 65535 neurons/layer (dense), ≤ 1M (sparse v3), command ≤ 1 MiB |
+| `/inference` | inference-translator (netfs) | fixed tree: prompt/request/urls/task/params/status/version | prompt → parsed JSON type 1, task detected by regex |
+| `/agent` | agent-translator (trivfs) | JSON prompt → /orchestrate agent loop | configurable compute budget, tools allowlist |
+| `/web` | httpfs-translator (netfs) | URL tree → content/headers/status | read-only, 64 KiB blocks, MRU cache 64 entries |
 
-### 3.3 Cohérence des protocoles ligne-par-ligne
+### 3.3 Line-by-line protocol consistency
 
-**✅ Cohérent** : `/db` et `/orchestrate` partagent le même paradigme « une ligne JSON en entrée, une ligne JSON en sortie, un curseur par lecteur ». Les réponses d'erreur de contrat sont des statuts lisibles (`{"invalid": "..."}`, `{"duplicate": N}`), jamais des erreurs POSIX fatales — seules les pannes de transport remontent en `EIO`. C'est une discipline uniforme et bien documentée.
+**✅ Consistent**: `/db` and `/orchestrate` share the same paradigm « one JSON line in, one JSON line out, one cursor per reader ». Contract error responses are readable statuses (`{"invalid": "..."}`, `{"duplicate": N}`), never fatal POSIX errors — only transport failures surface as `EIO`. It is a uniform, well-documented discipline.
 
-**✅ Cohérent** : le trio JSON (request/status/result) entre `inference-translator` et `orchestrator-translator` est gelé dans les deux SPEC respectifs — type 1 (`request` avec prompt/task/urls/params), type 2 (`status` avec run_id/state/instances), type 3 (`result` avec run_id/aggregate_strategy/output/confidence).
+**✅ Consistent**: the JSON trio (request/status/result) between `inference-translator` and `orchestrator-translator` is frozen in both respective SPECs — type 1 (`request` with prompt/task/urls/params), type 2 (`status` with run_id/state/instances), type 3 (`result` with run_id/aggregate_strategy/output/confidence).
 
-**✅ Cohérent** : le contrat orchestrator → neuron est stable : write topologie (`"10,20,5"`), write input (`"0.5,0.3"`), read status (extraction des `[i]: valeur`). La limite `ORC_MAX_INPUT = 64` correspond à la limite de commande du neuron-translator.
+**✅ Consistent**: the orchestrator → neuron contract is stable: write topology (`"10,20,5"`), write input (`"0.5,0.3"`), read status (extraction of `[i]: valeur`). The `ORC_MAX_INPUT = 64` limit matches the neuron-translator's command limit.
 
-**⚠️ Point d'attention** : `/db` est en trivfs (un seul nœud) tandis que `/orchestrate` et `/inference` sont passés en netfs (arborescence de fichiers). La SPEC de data-base-translator prévoit le passage netfs en phase 2+ (`/db/status`, `/db/runs/<id>`), pas encore livré. C'est cohérent avec la roadmap mais crée une asymétrie temporaire.
+**⚠️ Point of attention**: `/db` is in trivfs (a single node) while `/orchestrate` and `/inference` have moved to netfs (file tree). The data-base-translator SPEC plans the netfs migration in phase 2+ (`/db/status`, `/db/runs/<id>`), not yet delivered. This is consistent with the roadmap but creates a temporary asymmetry.
 
-### 3.4 Flux de données de bout en bout
+### 3.4 End-to-end data flow
 
-1. **Prompt utilisateur** → `/inference/prompt` (write) → parse en `request` JSON (type 1)
-2. **Soumission** → `/orchestrate` (write descripteur) → scheduler monte/drive `/llm1..N`
-3. **Calcul** → chaque `/llm<N>` : topology → input → forward pass → output lu
-4. **Persistance** → chaque instance écrite dans `/db` (`runs` + `run_instances`) dès collecte
-5. **Agrégation** → majorité/mean → `result` JSON (type 3) servi par `/orchestrate/result`
-6. **Boucle d'apprentissage** → autolearn archive les runs confiants → curate → train → eval → canary → promote/rollback
-7. **Boucle logicielle** → releases signées → canary → flotte → rollback auto (phases 8.1-8.5)
-8. **Interface holistique** → `/agent` bridge prompt → orchestrator agent loop
-9. **API externe** → `gnuai-api :18080` expose `/run`, `/feedback`, `/metrics`, `/health`, `/agent`, `/train`
+1. **User prompt** → `/inference/prompt` (write) → parsed as `request` JSON (type 1)
+2. **Submission** → `/orchestrate` (write descriptor) → scheduler mounts/drives `/llm1..N`
+3. **Compute** → each `/llm<N>`: topology → input → forward pass → output read
+4. **Persistence** → each instance written to `/db` (`runs` + `run_instances`) upon collection
+5. **Aggregation** → majority/mean → `result` JSON (type 3) served by `/orchestrate/result`
+6. **Learning loop** → autolearn archives confident runs → curate → train → eval → canary → promote/rollback
+7. **Software loop** → signed releases → canary → fleet → auto rollback (phases 8.1-8.5)
+8. **Holistic interface** → `/agent` bridges prompt → orchestrator agent loop
+9. **External API** → `gnuai-api :18080` exposes `/run`, `/feedback`, `/metrics`, `/health`, `/agent`, `/train`
 
-### 3.5 Limites et cohrences numériques
+### 3.5 Numerical limits and consistency
 
-| Paramètre | Valeur | Cohérence |
+| Parameter | Value | Consistency |
 |---|---|---|
-| Taille max ligne `/db` | 256 Kio | ✅ Supérieure à `/orchestrate` (64 Kio) — le db transporte les gros contenus |
-| Taille max ligne `/orchestrate` | 64 Kio | ✅ Liée à `ORC_MAX_INPUT` = 64 valeurs |
-| Instances max par run | 64 | ✅ Cohérent avec la flotte `/llm1..32` déployée |
-| Valeurs max par input | 64 | ✅ Correspond à la limite de commande neuron (1023 octets) |
-| Neurones max/couche (dense) | 65 535 | ✅ uint16, cohérent avec `.nn` v2 |
-| Neurones max/couche (sparsique) | 1 000 000 | ✅ `.nn` v3, 10^12 params logiques |
-| Blocs httpfs | 64 Kio | ⚠️ Limite connue : les gros fichiers HF sont tronqués à la première fenêtre (documenté dans SPEC inference §12) |
+| Max `/db` line size | 256 KiB | ✅ Larger than `/orchestrate` (64 KiB) — the db carries the big payloads |
+| Max `/orchestrate` line size | 64 KiB | ✅ Tied to `ORC_MAX_INPUT` = 64 values |
+| Max instances per run | 64 | ✅ Consistent with the deployed `/llm1..32` fleet |
+| Max values per input | 64 | ✅ Matches the neuron command limit (1023 bytes) |
+| Max neurons/layer (dense) | 65 535 | ✅ uint16, consistent with `.nn` v2 |
+| Max neurons/layer (sparse) | 1 000 000 | ✅ `.nn` v3, 10^12 logical params |
+| httpfs blocks | 64 KiB | ⚠️ Known limit: large HF files are truncated at the first window (documented in inference SPEC §12) |
 
 ---
 
-## 4. Points forts de l'architecture
+## 4. Architecture strengths
 
-1. **Séparation des responsabilités nette** : chaque translator a un contrat gelé, testable indépendamment (mode vérification stdio sur tout POSIX). Aucune dépendance croisée en dehors des nœuds POSIX.
-2. **Discipline « contrat = donnée lisible »** : les violations de contrat sont des réponses JSON (`invalid`, `duplicate`), jamais des crashs ou des erreurs POSIX. Uniforme sur `/db`, `/orchestrate`, `/llm`.
-3. **Boucles fermées complètes** : auto-entraînement (phases 7.1-7.5) et auto-upgrade (8.1-8.5) avec revue humaine obligatoire pour le code (8.5) et évaluation shadow avant promotion (7.4-7.5).
-4. **Souveraineté adressée** : GPLv3+ uniforme, build reproductible (`SOURCE_DATE_EPOCH`), SBOM CycloneDX, miroirs internes, tests de licence automatisés.
-5. **CI double** : Linux (rapide, 5 translators + benchmarks) + Hurd QEMU (réel, mount + loadtest).
+1. **Clean separation of concerns**: each translator has a frozen contract, independently testable (stdio verification mode on any POSIX). No cross-dependency outside POSIX nodes.
+2. **« contrat = donnée lisible » discipline**: contract violations are JSON responses (`invalid`, `duplicate`), never crashes or POSIX errors. Uniform across `/db`, `/orchestrate`, `/llm`.
+3. **Complete closed loops**: self-training (phases 7.1-7.5) and self-upgrade (8.1-8.5) with mandatory human review for code (8.5) and shadow evaluation before promotion (7.4-7.5).
+4. **Sovereignty addressed**: uniform GPLv3+, reproducible build (`SOURCE_DATE_EPOCH`), CycloneDX SBOM, internal mirrors, automated license tests.
+5. **Dual CI**: Linux (fast, 5 translators + benchmarks) + Hurd QEMU (real, mount + loadtest).
 
-## 5. Points de vigilance
+## 5. Points of attention
 
-1. **README.md de GNU-AI-SOFTWARE est un splash image** — la documentation d'entrée fait défaut au niveau du dépôt meta.
-2. **Asymétrie trivfs/netfs** : `/db` reste en trivfs (phase 1) alors que `/orchestrate` et `/inference` sont en netfs. La SPEC prévoit la migration mais ce n'est pas livré.
-3. **Troncature httpfs à 64 Kio** : les gros fichiers de corpus (HF LFS) sont ingérés partiellement. Contournement documenté (split + serveur local) mais pas résolu structurellement.
-4. **launch_inference.py** : écritures non atomiques, clés à la seconde, `file://` accepté — 4 findings ouverts depuis la revue 2026-12-20.
-5. **PostgreSQL en trust** dans install.sh : acceptable pour dev/test, à durcir pour la production (phase 9.3 prévoit TLS + pgcrypto).
+1. **GNU-AI-SOFTWARE's README.md is a splash image** — entry-point documentation is lacking at the meta-repository level.
+2. **trivfs/netfs asymmetry**: `/db` remains in trivfs (phase 1) while `/orchestrate` and `/inference` are in netfs. The SPEC plans the migration but it is not delivered.
+3. **httpfs truncation at 64 KiB**: large corpus files (HF LFS) are partially ingested. Documented workaround (split + local server) but not structurally fixed.
+4. **launch_inference.py**: non-atomic writes, second-resolution keys, `file://` accepted — 4 findings open since the 2026-12-20 review.
+5. **PostgreSQL in trust** in install.sh: acceptable for dev/test, to be hardened for production (phase 9.3 plans TLS + pgcrypto).
 
 ---
 
-## 6. Recommandations principales
+## 6. Main recommendations
 
-### 🔴 Recommandation 1 — Finaliser le passage netfs de `/db` et harmoniser les nœuds
+### 🔴 Recommendation 1 — Finalize the netfs migration of `/db` and harmonize the nodes
 
-`/db` est le seul nœud majeur encore en trivfs (phase 1) alors que `/orchestrate` et `/inference` sont en netfs avec arborescence de fichiers (`/orchestrate/status`, `/inference/prompt`, etc.). La SPEC de data-base-translator prévoit `/db/status`, `/db/runs/<id>`, `/db/training_data/<id>` en netfs. **Livrer cette migration** pour uniformiser l'accès POSIX pur à tous les nœuds, simplifier les clients (plus besoin du protocole ligne-par-ligne côté lecture), et permettre le streaming de statut comme sur `/orchestrate`.
+`/db` is the only major node still in trivfs (phase 1) while `/orchestrate` and `/inference` are in netfs with a file tree (`/orchestrate/status`, `/inference/prompt`, etc.). The data-base-translator SPEC plans `/db/status`, `/db/runs/<id>`, `/db/training_data/<id>` in netfs. **Deliver this migration** to uniformize pure-POSIX access to all nodes, simplify clients (no more line-by-line protocol on the read side), and allow status streaming as on `/orchestrate`.
 
-### 🟡 Recommandation 2 — Durcir launch_inference.py avant usage multi-utilisateurs
+### 🟡 Recommendation 2 — Harden launch_inference.py before multi-user use
 
-Les 4 findings de la revue 2026-12-20 sont toujours ouverts : écriture non atomique de `workspace.json` (risque de corruption), clés horodatées à la seconde (collision), `fetch_url` accepte `file://` (lecture de fichiers locaux), `auto_ingest` bloquée par une URL injoignable. **Appliquer les correctifs recommandés** (écriture atomique `os.replace` + `flock`, microsecondes, restriction `http(s)://`, `try/except` large) avant de monter au-delà de ~50 utilisateurs concurrents.
+The 4 findings from the 2026-12-20 review are still open: non-atomic write of `workspace.json` (corruption risk), second-resolution timestamp keys (collision), `fetch_url` accepts `file://` (local file read), `auto_ingest` blocked by an unreachable URL. **Apply the recommended fixes** (atomic write `os.replace` + `flock`, microseconds, `http(s)://` restriction, broad `try/except`) before scaling beyond ~50 concurrent users.
 
-### 🟢 Recommandation 3 — Documenter le contrat d'entrée de GNU-AI-SOFTWARE
+### 🟢 Recommendation 3 — Document the entry contract of GNU-AI-SOFTWARE
 
-Le `README.md` du dépôt meta est réduit à une image splash. **Rédiger un README digne de ce nom** pointant vers `docs/SYNTHESE.md`, `docs/GUIDE-VM.md`, `scripts/install.sh` et la feuille de route Vsora — c'est la porte d'entrée de tout le projet pour un nouvel arrivant.
+The meta-repository's `README.md` is reduced to a splash image. **Write a proper README** pointing to `docs/SYNTHESE.md`, `docs/GUIDE-VM.md`, `scripts/install.sh` and the Vsora roadmap — it is the entry point of the whole project for a newcomer.
 
 ---
 
 ## 7. Conclusion
 
-L'architecture de la pile GNU AI est **cohérente et mature** : six translators avec des contrats gelés, testables sur tout POSIX, une discipline uniforme de gestion d'erreurs (statuts lisibles, jamais de crash), des boucles fermées d'auto-entraînement et d'auto-upgrade complètes, et une gouvernance (revues, tests de charge, CI double, souveraineté) exemplaire. Les trois recommandations ci-dessus sont des affinages prioritaires, pas des failles bloquantes.
+The GNU AI stack architecture is **consistent and mature**: six translators with frozen contracts, testable on any POSIX, a uniform error-handling discipline (readable statuses, never crashes), complete self-training and self-upgrade closed loops, and exemplary governance (reviews, load tests, dual CI, sovereignty). The three recommendations above are priority refinements, not blocking flaws.
 
-**Rapport généré le 2026-12-20 — Chief Engineer Review.**
+**Report generated on 2026-12-20 — Chief Engineer Review.**

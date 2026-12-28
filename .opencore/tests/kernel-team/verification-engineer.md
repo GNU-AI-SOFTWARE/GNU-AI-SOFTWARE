@@ -1,19 +1,19 @@
-# Tests — Verification Engineer (équipe kernel-team)
+# Tests — Verification Engineer (team kernel-team)
 
-Agent source : `.opencode/agents/kernel-team/verification-engineer.md`
+Agent source: `.opencode/agents/kernel-team/verification-engineer.md`
 
-## Cas de test
+## Test cases
 
-1. **Vérification** : matrice exigence->test couvrant 100% des exigences
-2. **Rapport de couverture** : aucun chemin critique non testé
+1. **Verification**: requirement->test matrix covering 100% of requirements
+2. **Coverage report**: no critical path left untested
 
-## Critères de succès
+## Success criteria
 
-- Tous les cas passent en CI (exit 0).
-- Aucun avertissement à la compilation (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
-- Résultats reproductibles (seed fixe pour les tests aléatoires).
+- All cases pass in CI (exit 0).
+- No warnings at compile time (`-Wall -Wextra -Wpedantic -Wconversion -Werror`, C23).
+- Reproducible results (fixed seed for randomized tests).
 
-## Test de charge associé
+## Associated load test
 
-Voir `.opencore/loadtest/` — scénario « grand nombre d'utilisateurs » (30+ utilisateurs
-concurrents sur `launch_inference.py` + écritures `/db` concurrentes).
+See `.opencore/loadtest/` — "many users" scenario (30+ concurrent users
+on `launch_inference.py` + concurrent `/db` writes).

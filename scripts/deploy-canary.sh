@@ -25,15 +25,15 @@
 set -u
 #
 # ---------------------------------------------------------------------
-#  NOTE DU DÉVELOPPEUR (style Delannoy)
+#  DEVELOPER NOTE (Delannoy style)
 # ---------------------------------------------------------------------
-#  Rôle de ce script : déployer une release sur UN nœud en canary :
-#  1. ingest vérifié (sha256 + signature) ;
-#  2. re-hash de l'artefact juste avant le tar (anti-TOCTOU : le fichier
-#     a pu être échangé entre la vérification et l'extraction) ;
-#  3. unpack dans <nœud>/.canary/... ;
-#  4. suite de tests du canary (make check + fuzz + sécurité), 0 crash ;
-#  5. décision promote/rollback journalisée dans /db.
+#  Role of this script : deploy a release on ONE node as a canary :
+#  1. verified ingest (sha256 + signature) ;
+#  2. re-hash of the artifact just before the tar (anti-TOCTOU: the file
+#     may have been swapped between the verification and the extraction) ;
+#  3. unpack into <node>/.canary/... ;
+#  4. canary test suite (make check + fuzz + security), 0 crash ;
+#  5. promote/rollback decision logged in /db.
 # ---------------------------------------------------------------------
 set -u
 REPO=""; VERSION=""; DIR=""; NODE=""; DB=gnuai; RELVER=""

@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 #
-# install.sh — compile et monte TOUTE la stack GNU AI
-# dans la VM Hurd.  À lancer en root dans la VM :
+# install.sh — build and mount the WHOLE GNU AI stack
+# in the Hurd VM.  Run as root inside the VM :
 #
 #   sh /root/GNU-AI/GNU-AI-SOFTWARE/scripts/install.sh
 #
-# Environnement :
-#   N_LLM     nombre de nœuds /llm (défaut 4)
-#   SRC       racine des sources (défaut /root/GNU-AI)
+# Environment :
+#   N_LLM     number of /llm nodes (default 4)
+#   SRC       sources root (default /root/GNU-AI)
 
 set -u
 
@@ -42,15 +42,15 @@ info "sources.list nettoyé (sid + unreleased, sans deb-src, sans doublons)"
 apt-get update -qq 2>&1 | tail -2 || true
 
 # ---------------------------------------------------------------------
-# 1. Dépendances système (packages Hurd)
+# 1. System dependencies (Hurd packages)
 # ---------------------------------------------------------------------
 say "[1/6] dépendances..."
 
-# Réparer dpkg si interrompu
+# Repair dpkg if interrupted
 dpkg --force-confold --configure -a 2>/dev/null || true
 
-# Packages disponibles sur Hurd (pas de libmachuser-dev, les headers
-# Hurd viennent avec le système)
+# Packages available on Hurd (no libmachuser-dev, the
+# Hurd headers come with the system)
 PKGS="build-essential gcc make autoconf automake pkg-config libtool \
       libpq-dev postgresql postgresql-client \
       libcurl4-openssl-dev libmicrohttpd-dev libssl-dev \
@@ -76,10 +76,10 @@ if [ -x "$(dirname "$0")/pg-setup.sh" ]; then
     sh "$(dirname "$0")/pg-setup.sh" 2>&1 | tail -2
 fi
 
-# Trouver la version installée
+# Find the installed version
 PGVER=$(ls /etc/postgresql/ 2>/dev/null | head -1)
 if [ -z "$PGVER" ]; then
-    # Créer le cluster
+    # Create the cluster
     PGVER=$(ls /usr/lib/postgresql/ 2>/dev/null | head -1)
     [ -n "$PGVER" ] && pg_createcluster "$PGVER" main --start 2>/dev/null || true
     PGVER=$(ls /etc/postgresql/ 2>/dev/null | head -1)
@@ -87,7 +87,7 @@ fi
 
 if [ -n "$PGVER" ]; then
     info "PostgreSQL $PGVER détecté"
-    # Démarrer
+    # Start
     pg_ctlcluster "$PGVER" main start 2>/dev/null || service postgresql start 2>/dev/null || true
     sleep 3
 
@@ -95,16 +95,16 @@ if [ -n "$PGVER" ]; then
     HBA="/etc/postgresql/$PGVER/main/pg_hba.conf"
     if [ -f "$HBA" ]; then
         cp "$HBA" "$HBA.bak"
-        # Toutes les méthodes → trust (dev/test uniquement !)
+        # All methods → trust (dev/test only !)
         sed -i -e 's/scram-sha-256/trust/g' -e 's/md5/trust/g' \
                -e 's/peer/trust/g' -e 's/ident/trust/g' "$HBA"
         pg_ctlcluster "$PGVER" main reload 2>/dev/null || pg_ctlcluster "$PGVER" main restart 2>/dev/null || true
         sleep 1
     fi
 
-    # --- Créer DB + user via un fichier SQL (évite les problèmes de quoting) ---
-    # Sur Hurd, le user postgres a /sbin/nologin → il faut su -s /bin/sh
-    # et cd /tmp car getcwd() échoue depuis /root
+    # --- Create DB + user via an SQL file (avoids quoting issues) ---
+    # On Hurd, the postgres user has /sbin/nologin → need su -s /bin/sh
+    # and cd /tmp because getcwd() fails from /root
     PGSQL=/tmp/gnuai-pg-setup.sql
     cat > "$PGSQL" <<SQLEOF
 CREATE DATABASE $DB_NAME;
@@ -123,7 +123,7 @@ SQLEOF
     su -s /bin/sh postgres -c "cd /tmp && psql -d $DB_NAME -c 'GRANT ALL ON SCHEMA public TO $DB_USER; GRANT ALL ON SCHEMA public TO public;'" 2>/dev/null || true
     rm -f "$PGSQL"
 
-    # Recharger la config au cas où
+    # Reload the config just in case
     pg_ctlcluster "$PGVER" main reload 2>/dev/null || true
     sleep 1
 
@@ -161,10 +161,10 @@ build_repo() {
     [ -d "$dir" ] || { ko "$name: sources absentes ($dir)"; return 1; }
     cd "$dir" || return 1
 
-    # Nettoyer un build précédent cassé
+    # Clean a previous broken build
     make distclean >/dev/null 2>&1 || true
 
-    # autogen si configure n'existe pas
+    # autogen if configure does not exist
     if [ ! -f configure ]; then
         if [ -f autogen.sh ]; then
             sh autogen.sh >/dev/null 2>&1 || { ko "$name: autogen.sh a échoué"; return 1; }
@@ -218,10 +218,10 @@ AGENT_BIN="$SRC/agent-translator/src/agent-translator"
 mount_node() {
     path=$1; bin=$2; shift 2
     [ -x "$bin" ] || { ko "$path: binaire $bin non exécutable"; return 1; }
-    # Nettoyer tout translator existant (même fantôme)
+    # Clean any existing translator (even a ghost one)
     settrans -g "$path" 2>/dev/null || true
     sleep 0.3
-    # Si le fichier existe encore, le supprimer et recréer
+    # If the file still exists, delete it and recreate it
     if [ -e "$path" ]; then
         rm -f "$path" 2>/dev/null || true
     fi
@@ -235,11 +235,11 @@ mount_node() {
 }
 
 mount_node /db "$DB_BIN" --conninfo "$CONNINFO"
-# L'orchestrateur monte lui-même les /llm<N> (scalable, phase 4.3) :
-# on lui passe --instances node:/llm --neuron <bin> et --min-instances N_LLM
+# The orchestrator mounts the /llm<N> itself (scalable, phase 4.3) :
+# pass it --instances node:/llm --neuron <bin> and --min-instances N_LLM
 mount_node /orchestrate "$ORCH_BIN" --storage "db:/db" --instances "node:/llm" --neuron "$NEURON_BIN" --min-instances "$N_LLM"
 
-# /agent — nœud holistique : prompt utilisateur → orchestrateur (agent loop)
+# /agent — holistic node : user prompt → orchestrator (agent loop)
 mount_node /agent "$AGENT_BIN" --orchestrate /orchestrate --db /db
 
 mount_node /web "$HTTPFS_BIN" "http://127.0.0.1:18080/"
@@ -263,7 +263,7 @@ if [ -x "$API_BIN" ]; then
 fi
 
 # ---------------------------------------------------------------------
-# 6. Vérification
+# 6. Verification
 # ---------------------------------------------------------------------
 say "[6/6] vérification..."
 sleep 2
@@ -273,7 +273,7 @@ echo '{"status": true}' > /db 2>/dev/null
 DB_RESP=$(cat /db 2>/dev/null | head -c 200)
 echo "$DB_RESP" | grep -q '"connected"[[:space:]]*:[[:space:]]*true' && ok "/db connecté: $DB_RESP" || { echo "$DB_RESP" | grep -q '"' && ok "/db: $DB_RESP" || { ko "/db: $DB_RESP"; R=1; }; }
 
-# Pour /orchestrate, le translator est actif donc echo peut échouer — tester par lecture seule
+# For /orchestrate, the translator is active so echo may fail — test by read only
 ORCH_RESP=$(cat /orchestrate 2>/dev/null | head -c 200)
 [ -n "$ORCH_RESP" ] && ok "/orchestrate répond: $ORCH_RESP" || ko "/orchestrate vide"; 
 

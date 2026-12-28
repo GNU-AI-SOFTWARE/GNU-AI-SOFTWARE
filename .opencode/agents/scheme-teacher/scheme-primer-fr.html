@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Initiation à Scheme</title>
+<style>
+body { font-family: sans-serif; max-width: 50em; margin: 2em auto; padding: 0 1em; line-height: 1.5; }
+pre { background: #f5f5f5; border: 1px solid #ddd; padding: 0.8em; overflow-x: auto; border-radius: 4px; }
+code { font-family: monospace; font-size: 0.95em; }
+.tok-kw { color: #a626a4; font-weight: bold; }
+.tok-str { color: #50a14f; }
+.tok-com { color: #a0a1a7; font-style: italic; }
+.tok-num { color: #b76b01; }
+.tok-bool { color: #b76b01; font-weight: bold; }
+.tok-qsym { color: #986801; }
+.tok-par { color: #383a42; }
+.tok-id { color: #383a42; }
+</style>
+</head>
+<body>
+<h1>Initiation à Scheme</h1>
+<h2>Table des matières</h2>
+<ul>
+<li><a href="#1-introduction">1. Introduction</a></li>
+<li><a href="#2-mise-en-place">2. Mise en place</a></li>
+<li><a href="#3-bonjour-scheme">3. Bonjour Scheme !</a></li>
+<li><a href="#4-types-de-base-quelques-petites-fonctions">4. Types de base, quelques petites fonctions</a></li>
+<li><a href="#5-variables-et-procédures">5. Variables et procédures</a></li>
+<li><a href="#6-conditions-et-prédicats">6. Conditions et prédicats</a></li>
+<li><a href="#7-listes-et-cons">7. Listes et « cons »</a></li>
+<li><a href="#8-fermetures-closures">8. Fermetures (closures)</a></li>
+<li><a href="#9-itération-et-récursion">9. Itération et récursion</a></li>
+<li><a href="#10-mutation-assignation-et-autres-effets-de-bord">10. Mutation, assignation et autres effets de bord</a></li>
+<li><a href="#11-sur-lextensibilité-de-scheme-et-des-lisp-en-général">11. Sur l&#x27;extensibilité de Scheme (et des Lisp en général)</a></li>
+<li><a href="#12-scheme-en-scheme">12. Scheme en Scheme</a></li>
+</ul>
+<p>Ce qui suit est une initiation à la famille des langages de programmation Scheme. Elle a été écrite à l&#x27;origine pour accompagner les nouveaux venus dans les technologies développées à l&#x27;Institut Spritely, mais elle est conçue pour être générique.</p>
+<p>Ce document est distribué sous double licence Apache v2 et Creative Commons Attribution 4.0 International et son source est publiquement disponible.</p>
+<p>Une présentation commentée de ce document est disponible sur YouTube et PeerTube.</p>
+<h2 id="1-introduction">1. Introduction</h2>
+<p>Dans tout l&#x27;univers de la programmation informatique, il existe peu de langages aussi simples, propres, complets, puissants et extensibles que Scheme. L&#x27;introduction de l&#x27;édition R5RS de la standardisation de Scheme déclare :</p>
+<p>Les langages de programmation devraient être conçus non pas en empilant fonctionnalité sur fonctionnalité, mais en supprimant les faiblesses et les restrictions qui rendent nécessaires des fonctionnalités supplémentaires.</p>
+<p>Ce minimalisme signifie que les fondements de Scheme sont faciles à apprendre. L&#x27;introduction du R5RS poursuit :</p>
+<p>Scheme démontre qu&#x27;un très petit nombre de règles pour former des expressions, sans aucune restriction sur la façon dont elles sont composées, suffisent à former un langage de programmation pratique et efficace qui est suffisamment flexible pour s&#x27;adapter à la plupart des principaux paradigmes de programmation utilisés aujourd&#x27;hui.</p>
+<p>Avec seulement quelques règles et une syntaxe incroyablement simple, Scheme parvient à gérer n&#x27;importe quel paradigme de langage que vous pouvez lui soumettre. Sa base minimale et son fort soutien à l&#x27;extensibilité signifient qu&#x27;il peut être facilement étendu.</p>
+<p>Mais une forte réputation dans un domaine peut aussi être une réputation faible dans un autre. L&#x27;association de Scheme à un langage académique a également conduit à ce qu&#x27;il soit fréquemment interprété comme trop difficile pour un usage général.</p>
+<p>En réalité, il n&#x27;y a rien de difficile dans Scheme, et tout programmeur peut l&#x27;apprendre en très peu de temps (même, peut-être surtout, les enfants et les non-programmeurs).</p>
+<p>À l&#x27;Institut Spritely, nous avons décidé de fonder notre technologie de base, Spritely Goblins, sur Scheme. Nous avons constaté que s&#x27;il existait d&#x27;excellents écrits approfondis sur Scheme, et quelques tutoriels Scheme simples et courts, il manquait un tutoriel progressif et ciblé qui enseigne Scheme en partant de zéro. Celui-ci est notre tentative pour combler ce manque.</p>
+<p>Nous commençons sans supposer d&#x27;expérience en programmation, mais une telle expérience aidera le lecteur à avancer plus vite dans certains des premiers chapitres. Plus nous avançons dans le tutoriel, plus les sujets deviennent avancés.</p>
+<h2 id="2-mise-en-place">2. Mise en place</h2>
+<p>Vous devrez choisir une implémentation de Scheme avec laquelle travailler, ainsi qu&#x27;un éditeur. Il existe de nombreux choix pour chacun, mais nous limiterons nos suggestions à deux voies :</p>
+<ul>
+<li>Guile Scheme + GNU Emacs + Geiser : c&#x27;est avec cela que ce tutoriel a été écrit, et c&#x27;est une option puissante (qui ouvre aussi la porte au travail avec Guix, l&#x27;un des projets Scheme les plus intéressants qui soient).</li>
+<li>Racket, qui est livré avec un IDE intégré appelé DrRacket. C&#x27;est une voie facile pour commencer.</li>
+</ul>
+<p>Certains exemples de code sont précédés de REPL&gt;. REPL signifie « Read Eval Print Loop » (boucle lecture-évaluation-affichage), ce qui désigne ici une invite Scheme interactive permettant d&#x27;expérimenter en saisissant des expressions.</p>
+<h2 id="3-bonjour-scheme">3. Bonjour Scheme !</h2>
+<p>Voici le célèbre « hello world », écrit en Scheme :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">display</span> <span class="tok-str">&quot;Hello world!\n&quot;</span><span class="tok-par">)</span></code></pre>
+<p>Cela affiche « Hello world! » à l&#x27;écran. (Le « \n » représente un « saut de ligne », comme si vous aviez appuyé sur Entrée après avoir tapé du texte dans un traitement de texte.)</p>
+<p>Si vous êtes familier avec d&#x27;autres langages de programmation, cela peut sembler un peu familier et un peu différent. Dans la plupart des autres langages de programmation, cela pourrait ressembler à :</p>
+<pre><code><span class="tok-kw">display</span><span class="tok-par">(</span><span class="tok-str">&quot;Hello world!\n&quot;</span><span class="tok-par">)</span></code></pre>
+<p>En ce sens, appeler des fonctions en Scheme (et dans les autres Lisp comme lui) n&#x27;est pas si différent des autres langages, sauf que le nom de la fonction va à l&#x27;intérieur des parenthèses.</p>
+<h2 id="4-types-de-base-quelques-petites-fonctions">4. Types de base, quelques petites fonctions</h2>
+<p>Contrairement à certains autres langages, les expressions mathématiques comme + et - sont des fonctions préfixes comme n&#x27;importe quelle autre fonction, et elles passent donc en premier :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-num">1</span> <span class="tok-num">2</span><span class="tok-par">)</span>         <span class="tok-com">; =&gt; 3</span>
+<span class="tok-par">(</span><span class="tok-id">/</span> <span class="tok-num">10</span> <span class="tok-num">2</span><span class="tok-par">)</span>        <span class="tok-com">; =&gt; 5</span>
+<span class="tok-par">(</span><span class="tok-id">/</span> <span class="tok-num">2</span> <span class="tok-num">3</span><span class="tok-par">)</span>         <span class="tok-com">; =&gt; 2/3</span></code></pre>
+<p>La plupart d&#x27;entre elles peuvent accepter plusieurs arguments :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-num">1</span> <span class="tok-num">8</span> <span class="tok-num">10</span><span class="tok-par">)</span>   <span class="tok-com">; equivalent to &quot;1 + 8 + 10&quot; in infix notation</span></code></pre>
+<p>Les procédures peuvent aussi être imbriquées, et nous pouvons utiliser la « méthode de substitution » pour voir comment elles se simplifient :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-par">(</span><span class="tok-id">/</span> <span class="tok-num">30</span> <span class="tok-num">5</span><span class="tok-par">)</span><span class="tok-par">)</span> <span class="tok-num">21</span><span class="tok-par">)</span>   <span class="tok-com">; beginning expression</span>
+<span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-num">6</span><span class="tok-par">)</span> <span class="tok-num">21</span><span class="tok-par">)</span>          <span class="tok-com">; simplify: (/ 30 5) =&gt; 6</span>
+<span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-num">2</span> <span class="tok-num">21</span><span class="tok-par">)</span>                <span class="tok-com">; simplify: (- 8 6)  =&gt; 2</span>
+<span class="tok-num">42</span>                      <span class="tok-com">; simplify: (* 2 21) =&gt; 42</span></code></pre>
+<p>Une variété de types est prise en charge. Par exemple, voici quelques types mathématiques :</p>
+<pre><code><span class="tok-num">42</span>          <span class="tok-com">; integer</span>
+<span class="tok-num">98.6</span>        <span class="tok-com">; floating point</span>
+<span class="tok-num">2/3</span>         <span class="tok-com">; fractions, or &quot;rational&quot; numbers</span>
+<span class="tok-num">-42</span>         <span class="tok-com">; these can all also be negative</span></code></pre>
+<p>Comme Scheme prend en charge à la fois les nombres « exacts » comme les entiers et les fractions, et n&#x27;impose aucune restriction sur la taille des nombres, il est très bon pour le calcul scientifique et mathématique plus précis. Les nombres à virgule flottante sont également disponibles :</p>
+<p>Voici quelques autres types :</p>
+<pre><code><span class="tok-bool">#t</span>                             <span class="tok-com">; boolean representing &quot;true&quot;</span>
+<span class="tok-bool">#f</span>                             <span class="tok-com">; boolean representing &quot;false&quot;</span>
+<span class="tok-str">&quot;Pangalactic Gargleblaster&quot;</span>    <span class="tok-com">; string (text)</span>
+<span class="tok-qsym">&#x27;foo</span>                           <span class="tok-com">; a quoted symbol</span>
+<span class="tok-qsym">&#x27;(</span><span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-num">3</span><span class="tok-par">)</span>                       <span class="tok-com">; a quoted list (of numbers, in this case)</span>
+<span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">x</span> <span class="tok-num">2</span><span class="tok-par">)</span><span class="tok-par">)</span>           <span class="tok-com">; procedure (we&#x27;ll come back to this)</span>
+<span class="tok-qsym">&#x27;(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">x</span> <span class="tok-num">2</span><span class="tok-par">)</span><span class="tok-par">)</span>          <span class="tok-com">; a list of lists, symbols, and numbers</span></code></pre>
+<p>Les symboles sont peut-être le type le plus étrange si vous venez de langages de programmation non-Lisp (avec quelques exceptions). Bien que les symboles ressemblent un peu à des chaînes de caractères, ils représentent quelque chose de plus programmatique. (Dans la syntaxe des méthodes de Goblins, nous utilisons des symboles pour représenter les noms de méthodes.)</p>
+<p>Le symbole de citation &#x27; empêche le symbole ou l&#x27;expression suivante d&#x27;être évalué. Si une liste elle-même est citée, comme dans l&#x27;expression lambda citée ci-dessus, les symboles à l&#x27;intérieur ne sont pas non plus évalués.</p>
+<p>Nous consacrerons un peu de temps à discuter des listes dans Listes et « cons ». La combinaison de listes et de symboles est mise en avant de manière très prominente dans de nombreux Lisp, y compris Scheme, parce qu&#x27;ils sont au cœur de la nature homoïconique des Lisp.</p>
+<h2 id="5-variables-et-procédures">5. Variables et procédures</h2>
+<p>Nous pouvons assigner des valeurs à des variables en utilisant define :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">name</span> <span class="tok-str">&quot;Jane&quot;</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hello Jane!&quot;</span></code></pre>
+<p>Cependant, si ce qui suit define est entouré de parenthèses, Scheme l&#x27;interprète comme une définition de procédure :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">greet</span> <span class="tok-id">name</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Maintenant que nous avons nommé cette procédure, nous pouvons l&#x27;invoquer :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">greet</span> <span class="tok-str">&quot;Samantha&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hello Samantha!&quot;</span></code></pre>
+<p>Notez que Scheme a un retour implicite. En étant la dernière expression dans la procédure, le résultat du string-append est automatiquement renvoyé à son appelant.</p>
+<p>Cette deuxième syntaxe pour define n&#x27;est en fait que du sucre syntaxique. Ces deux définitions de greet sont exactement les mêmes :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">greet</span> <span class="tok-id">name</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+
+<span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">greet</span>
+  <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">name</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>lambda est le nom d&#x27;une « procédure anonyme » (c&#x27;est-à-dire sans nom fourni). Bien que nous ayons donné à cette procédure le nom greet, la procédure serait utilisable sans :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">name</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+       <span class="tok-str">&quot;Horace&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hello Horace!&quot;</span></code></pre>
+<p>Il existe aussi une autre façon de nommer les choses en dehors de define, qui est let, qui permet une séquence de variables liées puis un corps qui est évalué avec ces liaisons. let a la forme :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&lt;VARIABLE-NAME&gt;</span> <span class="tok-id">&lt;VALUE-EXPRESSION&gt;</span><span class="tok-par">)</span> ...<span class="tok-par">)</span>
+  <span class="tok-id">&lt;BODY&gt;</span> ...<span class="tok-par">)</span></code></pre>
+<p>(Les ... dans l&#x27;exemple ci-dessus signifient que l&#x27;expression précédente peut être répétée plusieurs fois.)</p>
+<p>Voici un exemple d&#x27;utilisation de let :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">name</span> <span class="tok-str">&quot;Horace&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hello Horace!&quot;</span></code></pre>
+<p>Les lecteurs astucieux remarqueront que cela ressemble beaucoup à l&#x27;exemple précédent, et en fait, let est du sucre syntaxique pour une lambda qui est immédiatement appliquée avec des arguments. Les deux exemples de code précédents sont équivalents à :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">name</span> <span class="tok-str">&quot;Horace&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hello Horace!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">name</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+       <span class="tok-str">&quot;Horace&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hello Horace!&quot;</span></code></pre>
+<p>let* est comme let, mais permet aux liaisons de se référer aux liaisons précédentes dans l&#x27;expression :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">let</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">name</span> <span class="tok-str">&quot;Horace&quot;</span><span class="tok-par">)</span>
+             <span class="tok-par">(</span><span class="tok-id">greeting</span>
+              <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!\n&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">display</span> <span class="tok-id">greeting</span><span class="tok-par">)</span><span class="tok-par">)</span>   <span class="tok-com">; print greeting to screen</span>
+<span class="tok-com">; prints: Hello Horace!</span></code></pre>
+<p>Il est possible d&#x27;appliquer manuellement une liste d&#x27;arguments à une procédure en utilisant apply. Par exemple, pour additionner une liste de nombres, nous pouvons utiliser apply et + en combinaison :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">apply</span> <span class="tok-id">+</span> <span class="tok-qsym">&#x27;(</span><span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-num">5</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 8</span></code></pre>
+<p>À l&#x27;inverse, il est possible de capturer un ensemble d&#x27;arguments de longueur variable en utilisant la « notation pointée ». Nous le montrons ici tout en démontrant le format de Guile (qui, appelé avec #f comme premier argument, renvoie une chaîne formatée comme valeur, et appelé avec #t, affiche directement) :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">chatty-add</span> <span class="tok-id">chatty-name</span> . <span class="tok-id">nums</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">format</span> <span class="tok-bool">#t</span> <span class="tok-str">&quot;&lt;~a&gt; If you add those together you get ~a!\n&quot;</span>
+                <span class="tok-id">chatty-name</span> <span class="tok-par">(</span><span class="tok-kw">apply</span> <span class="tok-id">+</span> <span class="tok-id">nums</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">chatty-add</span> <span class="tok-str">&quot;Chester&quot;</span> <span class="tok-num">2</span> <span class="tok-num">4</span> <span class="tok-num">8</span> <span class="tok-num">6</span><span class="tok-par">)</span>
+<span class="tok-com">; Prints:</span>
+<span class="tok-com">;   &lt;Chester&gt; If you add those together you get 20!</span></code></pre>
+<p>Bien que non standard en Scheme, de nombreuses implémentations de Scheme prennent aussi en charge les arguments optionnels et les arguments nommés par mot-clé. Guile implémente cette abstraction sous forme de define* :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-id">shopkeeper</span> <span class="tok-id">thing-to-buy</span>
+                           #:<span class="tok-id">optional</span> <span class="tok-par">(</span><span class="tok-id">how-many</span> <span class="tok-num">1</span><span class="tok-par">)</span>
+                           <span class="tok-par">(</span><span class="tok-id">cost</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+                           #:<span class="tok-id">key</span> <span class="tok-par">(</span><span class="tok-id">shopkeeper</span> <span class="tok-str">&quot;Sammy&quot;</span><span class="tok-par">)</span>
+                           <span class="tok-par">(</span><span class="tok-id">store</span> <span class="tok-str">&quot;Plentiful Great Produce&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">format</span> <span class="tok-bool">#t</span> <span class="tok-str">&quot;You walk into ~a, grab something from the shelves,\n&quot;</span>
+                <span class="tok-id">store</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">display</span> <span class="tok-str">&quot;and walk up to the counter.\n\n&quot;</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">format</span> <span class="tok-bool">#t</span> <span class="tok-str">&quot;~a looks at you and says, &quot;</span>
+                <span class="tok-id">shopkeeper</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">format</span> <span class="tok-bool">#t</span> <span class="tok-str">&quot;&#x27;~a ~a, eh? That&#x27;ll be ~a coins!&#x27;\n&quot;</span>
+                <span class="tok-id">how-many</span> <span class="tok-id">thing-to-buy</span>
+                <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">cost</span> <span class="tok-id">how-many</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">shopkeeper</span> <span class="tok-str">&quot;apples&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; Prints:</span>
+<span class="tok-com">;   You walk into Plentiful Great Produce, grab something from the shelves,</span>
+<span class="tok-com">;   and walk up to the counter.</span>
+<span class="tok-com">;</span>
+<span class="tok-com">;   Sammy looks at you and says, &#x27;1 apples, eh? That&#x27;ll be 20 coins!&#x27;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">shopkeeper</span> <span class="tok-str">&quot;bananas&quot;</span> <span class="tok-num">10</span> <span class="tok-num">28</span><span class="tok-par">)</span>
+<span class="tok-com">; Prints:</span>
+<span class="tok-com">;   You walk into Plentiful Great Produce, grab something from the shelves,</span>
+<span class="tok-com">;   and walk up to the counter.</span>
+<span class="tok-com">;</span>
+<span class="tok-com">;   Sammy looks at you and says, &#x27;10 bananas, eh? That&#x27;ll be 280 coins!&#x27;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">shopkeeper</span> <span class="tok-str">&quot;screws&quot;</span> <span class="tok-num">3</span> <span class="tok-num">2</span>
+                  #:<span class="tok-id">shopkeeper</span> <span class="tok-str">&quot;Horace&quot;</span>
+                  #:<span class="tok-id">store</span> <span class="tok-str">&quot;Horace&#x27;s Hardware&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; Prints:</span>
+<span class="tok-com">;   You walk into Horace&#x27;s Hardware, grab something from the shelves,</span>
+<span class="tok-com">;   and walk up to the counter.</span>
+<span class="tok-com">;</span>
+<span class="tok-com">;   Horace looks at you and says, &#x27;3 screws, eh? That&#x27;ll be 6 coins!&#x27;</span></code></pre>
+<p>Enfin, les procédures de Scheme peuvent faire quelque chose d&#x27;autre d&#x27;intéressant : elles peuvent renvoyer plusieurs valeurs en utilisant… values ! À titre d&#x27;exemple particulièrement absurde, peut-être voudrions-nous comparer ce que c&#x27;est d&#x27;additionner et de multiplier deux nombres :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">add-and-multiply</span> <span class="tok-id">x</span> <span class="tok-id">y</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">values</span> <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-id">x</span> <span class="tok-id">y</span><span class="tok-par">)</span>
+                <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">x</span> <span class="tok-id">y</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">add-and-multiply</span> <span class="tok-num">2</span> <span class="tok-num">8</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 10</span>
+<span class="tok-com">; =&gt; 16</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span><span class="tok-id">-values</span> <span class="tok-par">(</span><span class="tok-id">added</span> <span class="tok-id">multiplied</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-id">add-and-multiply</span> <span class="tok-num">3</span> <span class="tok-num">10</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-id">added</span>
+<span class="tok-com">; =&gt; 13</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-id">multiplied</span>
+<span class="tok-com">; =&gt; 30</span></code></pre>
+<p>Comme vous pouvez le voir, nous pouvons capturer ces valeurs avec define-values, comme montré ci-dessus. (let-values et call-with-values peuvent aussi être utilisés, mais cela fait assez de nouvelle syntaxe pour cette section !)</p>
+<h2 id="6-conditions-et-prédicats">6. Conditions et prédicats</h2>
+<p>Parfois, nous aimerions tester si quelque chose est vrai ou non. Par exemple, nous pouvons voir si un objet est une chaîne de caractères en utilisant string? :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">string?</span> <span class="tok-str">&quot;apple&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">string?</span> <span class="tok-num">128</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">string?</span> <span class="tok-qsym">&#x27;apple</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span></code></pre>
+<p>(Rappelez-vous que #t représente « vrai » et #f représente « faux ».)</p>
+<p>Nous pouvons utiliser cela en combinaison avec if, qui a la forme :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-id">&lt;TEST&gt;</span>
+    <span class="tok-id">&lt;CONSEQUENT&gt;</span>
+    [<span class="tok-id">&lt;ALTERNATE&gt;</span>]<span class="tok-par">)</span></code></pre>
+<p>(Les crochets autour de &lt;ALTERNATE&gt; signifient qu&#x27;il est optionnel.)</p>
+<p>Nous pourrions donc écrire une fonction absurde qui rapporte avec enthousiasme si un objet est une chaîne ou non :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">string-enthusiast</span> <span class="tok-id">obj</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">string?</span> <span class="tok-id">obj</span><span class="tok-par">)</span>
+            <span class="tok-str">&quot;Oh my gosh you gave me A STRING!!!&quot;</span>
+            <span class="tok-str">&quot;That WASN&#x27;T A STRING AT ALL!! MORE STRINGS PLEASE!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">string-enthusiast</span> <span class="tok-str">&quot;carrot&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Oh my gosh you gave me A STRING!!!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">string-enthusiast</span> <span class="tok-num">529</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;That WASN&#x27;T A STRING AT ALL!! MORE STRINGS PLEASE!&quot;</span></code></pre>
+<p>Comme nous pouvons le voir, contrairement à certains autres langages populaires, if renvoie aussi la valeur de l&#x27;évaluation de la branche choisie en fonction de &lt;TEST&gt;.</p>
+<p>Scheme embarque aussi quelques tests de comparaison mathématique. &gt; et &lt; signifient respectivement « plus grand que » et « plus petit que », et &gt;= et &lt;= signifient « plus grand ou égal à » et « plus petit ou égal à », tandis que = vérifie l&#x27;égalité numérique :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-num">8</span> <span class="tok-num">9</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-num">8</span> <span class="tok-num">9</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-num">8</span> <span class="tok-num">8</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&gt;=</span> <span class="tok-num">8</span> <span class="tok-num">8</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span></code></pre>
+<p>Si nous voulions tester plusieurs possibilités, nous pourrions utiliser des instructions if imbriquées :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span><span class="tok-par">)</span>
+            <span class="tok-str">&quot;Too small!&quot;</span>
+            <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-id">n</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+                <span class="tok-str">&quot;Too big!&quot;</span>
+                <span class="tok-str">&quot;Just right!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-num">3</span> <span class="tok-num">10</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Too small!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-num">33</span> <span class="tok-num">10</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Too big!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-num">12</span> <span class="tok-num">10</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Just right!&quot;</span></code></pre>
+<p>Cependant, il existe une syntaxe beaucoup plus élégante nommée cond que nous pouvons utiliser à la place, qui a la forme suivante :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">cond</span>
+ <span class="tok-par">(</span><span class="tok-id">&lt;TEST&gt;</span>
+  <span class="tok-id">&lt;THEN-BODY&gt;</span> ...<span class="tok-par">)</span> ...
+ [<span class="tok-par">(</span><span class="tok-id">else</span> <span class="tok-id">&lt;ELSE-BODY&gt;</span> ...<span class="tok-par">)</span>]<span class="tok-par">)</span></code></pre>
+<p>Comparez à quel point notre procédure goldilocks (Boucle d&#x27;or) paraît plus élégante avec cond au lieu d&#x27;instructions if imbriquées :</p>
+<pre><code><span class="tok-com">;; Nested &quot;if&quot; version</span>
+<span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span><span class="tok-par">)</span>
+      <span class="tok-str">&quot;Too small!&quot;</span>
+      <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-id">n</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+          <span class="tok-str">&quot;Too big!&quot;</span>
+          <span class="tok-str">&quot;Just right!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+
+<span class="tok-com">;; &quot;cond&quot; version</span>
+<span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">cond</span>
+   <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span><span class="tok-par">)</span>
+    <span class="tok-str">&quot;Too small!&quot;</span><span class="tok-par">)</span>
+   <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-id">n</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+    <span class="tok-str">&quot;Too big!&quot;</span><span class="tok-par">)</span>
+   <span class="tok-par">(</span><span class="tok-id">else</span>
+    <span class="tok-str">&quot;Just right!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Scheme fournit aussi différentes façons de comparer si deux objets sont la même chose. Le résumé le plus court et le plus simple (mais non exhaustif) du zoo de prédicats d&#x27;égalité est que equal? est l&#x27;égalité structurelle générale, eq? est l&#x27;identité d&#x27;objet, et eqv? est entre les deux :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">a-list</span> <span class="tok-par">(</span><span class="tok-id">list</span> <span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-num">3</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">b-list</span> <span class="tok-par">(</span><span class="tok-id">list</span> <span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-num">3</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">equal?</span> <span class="tok-id">a-list</span> <span class="tok-id">a-list</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">a-list</span> <span class="tok-id">a-list</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">equal?</span> <span class="tok-id">a-list</span> <span class="tok-id">b-list</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">a-list</span> <span class="tok-id">b-list</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span></code></pre>
+<p>Enfin, en Scheme, tout ce qui n&#x27;est pas #f est considéré comme vrai. C&#x27;est parfois utilisé avec quelque chose comme member, qui cherche des éléments correspondants et renvoie la liste restante si quelque chose est trouvé, ou #f sinon :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">member</span> <span class="tok-qsym">&#x27;b</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (b c)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">member</span> <span class="tok-qsym">&#x27;z</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">fruit-sleuth</span> <span class="tok-id">fruit</span> <span class="tok-id">basket</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">member</span> <span class="tok-id">fruit</span> <span class="tok-id">basket</span><span class="tok-par">)</span>
+            <span class="tok-str">&quot;Found the fruit you&#x27;re looking for!&quot;</span>
+            <span class="tok-str">&quot;No fruit found! Gadzooks!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">fruit-basket</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">apple</span> <span class="tok-id">banana</span> <span class="tok-id">citron</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">fruit-sleuth</span> <span class="tok-qsym">&#x27;banana</span> <span class="tok-id">fruit-basket</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Found the fruit you&#x27;re looking for!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">fruit-sleuth</span> <span class="tok-qsym">&#x27;pineapple</span> <span class="tok-id">fruit-basket</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;No fruit found! Gadzooks!&quot;</span></code></pre>
+<h2 id="7-listes-et-cons">7. Listes et « cons »</h2>
+<p>« Mon autre CAR est un CDR » — Autocollant de pare-chocs d&#x27;un passionné de Lisp</p>
+<p>Pour les données structurées, Scheme prend en charge les listes, qui peuvent contenir n&#x27;importe quel autre type. Voici deux façons d&#x27;écrire la même liste :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">list</span> <span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-str">&quot;cat&quot;</span> <span class="tok-num">33.8</span> <span class="tok-qsym">&#x27;foo</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (1 2 &quot;cat&quot; 33.8 foo)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-qsym">&#x27;(</span><span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-str">&quot;cat&quot;</span> <span class="tok-num">33.8</span> <span class="tok-id">foo</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (1 2 &quot;cat&quot; 33.8 foo)</span></code></pre>
+<p>Une différence entre les deux ci-dessus est que dans ce dernier exemple cité, le symbole foo n&#x27;avait pas besoin d&#x27;être cité, puisque la citation de la liste externe exemptait tout son contenu de l&#x27;évaluation.</p>
+<p>De plus, les citations dans une expression sont cumulatives. Remarquez que dans ce dernier exemple, parce que la liste entière est citée, le membre foo de la liste n&#x27;a pas besoin de l&#x27;être. Ajouter une citation supplémentaire devant produirait une liste imbriquée :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">foo</span> <span class="tok-qsym">&#x27;bar</span> &#x27;&#x27;<span class="tok-qsym">&#x27;baz</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (foo (quote bar) (quote (quote (quote baz))))</span></code></pre>
+<p>Il existe une liste « spéciale » connue sous le nom de « liste vide », qui est une liste sans éléments, simplement désignée par &#x27;() (aussi connue sous le nom de nil, et qui est le seul objet qui renverra #t en réponse au prédicat null?) :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; ()</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;a</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (a)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;a</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;b</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;c</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (a b c)</span></code></pre>
+<p>Cette dernière est équivalente à l&#x27;une ou l&#x27;autre des formes suivantes :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">list</span> <span class="tok-qsym">&#x27;a</span> <span class="tok-qsym">&#x27;b</span> <span class="tok-qsym">&#x27;c</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (a b c)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (a b c)</span></code></pre>
+<p>Pour des raisons très historiques, accéder au premier élément d&#x27;une cellule cons se fait avec car et au second élément d&#x27;une cellule cons avec cdr (prononcé « could-er ») :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; a</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (b c)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; b</span></code></pre>
+<p>Le second membre de cons n&#x27;a pas à être une autre cellule cons ou la liste vide. Sinon, on considère que c&#x27;est une « liste pointée », qui a une syntaxe infixe inhabituelle pour un Lisp :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;a</span> <span class="tok-qsym">&#x27;b</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (a . b)</span></code></pre>
+<p>Remarquez comme ceci est structurellement différent de ce qui suit :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;a</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;b</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (a b)</span></code></pre>
+<p>Il est facile de se laisser entraîner à démonter des cellules cons (les Schemeurs le font sans doute beaucoup trop souvent, mais cons est aussi élégamment puissant).</p>
+<p>Dans un sens, cette sous-section est une digression. Nous n&#x27;utilisons intentionnellement pas beaucoup cons dans cet article, et nous avons entièrement exclu car et cdr du texte principal. Cela peut conduire à la question : pourquoi parler de cons ?</p>
+<p>La raison est que nous construisons quelque chose que nous explorerons bientôt, l&#x27;extensibilité de Scheme. Scheme est écrit dans ses propres types de données de base, et est modifiable en tant que tel. Nous y reviendrons.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-num">4</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 7</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">+</span> <span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-num">4</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (+ 1 2 (- 8 4))</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">name</span> <span class="tok-str">&quot;Horace&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hello Horace!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-qsym">&#x27;(</span><span class="tok-kw">let</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">name</span> <span class="tok-str">&quot;Horace&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;Hello &quot;</span> <span class="tok-id">name</span> <span class="tok-str">&quot;!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (let ((name &quot;Horace&quot;)) (string-append &quot;Hello &quot; name &quot;!&quot;))</span></code></pre>
+<p>Ce dernier exemple est particulièrement curieux : nous voyons enfin la raison pour laquelle les symboles sont importants en Scheme, car les noms de fonctions et de syntaxe deviennent capturés comme des symboles lorsqu&#x27;ils sont cités. En ce sens, le Lisp (y compris Scheme) est écrit en Lisp : il n&#x27;y a pas de distinction entre le code et les données.</p>
+<p>Au passage, l&#x27;apostrophe de citation n&#x27;est qu&#x27;un raccourci pour (quote &lt;EXPR&gt;) :</p>
+<pre><code><span class="tok-com">;; these two are the same</span>
+<span class="tok-qsym">&#x27;foo</span>
+<span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-id">foo</span><span class="tok-par">)</span>
+
+<span class="tok-com">;; and these two are the same</span>
+<span class="tok-qsym">&#x27;(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">x</span> <span class="tok-num">2</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">x</span> <span class="tok-num">2</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Les listes peuvent aussi être utilisées comme une correspondance associative entre des clés et des valeurs, appelées alists (association lists). Il existe diverses procédures pour une recherche pratique, comme assoc, qui renvoie la paire si trouvée ou #f sinon :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">animal-noises</span>
+        <span class="tok-qsym">&#x27;(</span><span class="tok-par">(</span><span class="tok-id">cat</span> . <span class="tok-id">meow</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-id">dog</span> . <span class="tok-id">woof</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-id">sheep</span> . <span class="tok-id">baa</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">assoc</span> <span class="tok-qsym">&#x27;cat</span> <span class="tok-id">animal-noises</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (cat . meow)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">assoc</span> <span class="tok-qsym">&#x27;alien</span> <span class="tok-id">animal-noises</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span></code></pre>
+<p>Les listes d&#x27;association sont faciles à implémenter, paraissent suffisamment élégantes dans la représentation imprimée de Scheme, et sont faciles à utiliser avec la programmation fonctionnelle. (Vous voulez ajouter quelque chose à une alist ? Il suffit de cons sur une autre cellule cons !) Cela signifie qu&#x27;elles ont tendance à être populaires auprès des Schemeurs.</p>
+<p>En dehors de quote, il est aussi possible d&#x27;utiliser quasiquote, qui utilise l&#x27;accent grave pour commencer une quasi-citation, et la virgule pour dé-citer (unquote). De cette façon, nous pouvons passer rapidement du monde des données au monde du code. Par exemple, en utilisant une métrique quelque peu apocryphe pour l&#x27;âge des chats :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">cat-years</span> <span class="tok-id">years</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">cond</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&lt;=</span> <span class="tok-id">years</span> <span class="tok-num">1</span><span class="tok-par">)</span>       <span class="tok-com">; first year equivalent to 15</span>
+          <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">years</span> <span class="tok-num">15</span><span class="tok-par">)</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&lt;=</span> <span class="tok-id">years</span> <span class="tok-num">2</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-num">15</span> <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-num">9</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-id">years</span> <span class="tok-num">1</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>   <span class="tok-com">;      second year 9</span>
+         <span class="tok-par">(</span><span class="tok-id">else</span>
+          <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-num">24</span> <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-num">4</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-id">years</span> <span class="tok-num">2</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span> <span class="tok-com">; years after that 4</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">cat-entry</span> <span class="tok-id">name</span> <span class="tok-id">age</span><span class="tok-par">)</span>
+        `<span class="tok-par">(</span><span class="tok-id">cat</span> <span class="tok-par">(</span><span class="tok-id">name</span> ,<span class="tok-id">name</span><span class="tok-par">)</span>
+              <span class="tok-par">(</span><span class="tok-id">age</span>  ,<span class="tok-id">age</span><span class="tok-par">)</span>
+              <span class="tok-par">(</span><span class="tok-id">cat-years-age</span> ,<span class="tok-par">(</span><span class="tok-id">cat-years</span> <span class="tok-id">age</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">cat-entry</span> <span class="tok-str">&quot;Missy Rose&quot;</span> <span class="tok-num">16</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (cat (name &quot;Missy Rose&quot;)</span>
+<span class="tok-com">;         (age 16)</span>
+<span class="tok-com">;         (cat-years-age 80))</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">cat-entry</span> <span class="tok-str">&quot;Kelsey&quot;</span> <span class="tok-num">22</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (cat (name &quot;Kelsey&quot;)</span>
+<span class="tok-com">;         (age 21)</span>
+<span class="tok-com">;         (cat-years-age 104))</span></code></pre>
+<p>Ouah ! Quels vieux chats !</p>
+<h2 id="8-fermetures-closures">8. Fermetures (closures)</h2>
+<p>Rappelons notre définition et utilisation antérieure de goldilocks :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">cond</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span><span class="tok-par">)</span>
+          <span class="tok-str">&quot;Too small!&quot;</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-id">n</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+          <span class="tok-str">&quot;Too big!&quot;</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-id">else</span>
+          <span class="tok-str">&quot;Just right!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-num">3</span> <span class="tok-num">10</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Too small!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-num">33</span> <span class="tok-num">10</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Too big!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-num">12</span> <span class="tok-num">10</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Just right!&quot;</span></code></pre>
+<p>Saisir les mêmes valeurs pour smallest-ok et biggest-ok encore et encore est fastidieux. La plage de préférences de Boucle d&#x27;or a peu de chances de changer d&#x27;une invocation à l&#x27;autre. Existe-t-il un moyen de produire une version de Boucle d&#x27;or avec une sorte de mémoire ?</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">make-goldilocks</span> <span class="tok-id">smallest-ok</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">goldilocks</span> <span class="tok-id">n</span><span class="tok-par">)</span>   <span class="tok-com">; make a procedure which encloses</span>
+    <span class="tok-par">(</span><span class="tok-kw">cond</span>                  <span class="tok-com">;  smallest-ok and biggest-ok so</span>
+     <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-id">n</span> <span class="tok-id">smallest-ok</span><span class="tok-par">)</span>    <span class="tok-com">;  that only the n argument needs</span>
+      <span class="tok-str">&quot;Too small!&quot;</span><span class="tok-par">)</span>        <span class="tok-com">;  to be passed in  </span>
+     <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-id">n</span> <span class="tok-id">biggest-ok</span><span class="tok-par">)</span>
+      <span class="tok-str">&quot;Too big!&quot;</span><span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-id">else</span>
+      <span class="tok-str">&quot;Just right!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+  <span class="tok-id">goldilocks</span><span class="tok-par">)</span>              <span class="tok-com">; return goldilocks procedure</span></code></pre>
+<p>Nous pouvons maintenant invoquer make-goldilocks, qui renvoie la procédure goldilocks enfermée.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">make-goldilocks</span> <span class="tok-num">10</span> <span class="tok-num">30</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #&lt;procedure goldilocks (n)&gt;</span></code></pre>
+<p>Nous pouvons maintenant appeler la procédure interne goldilocks encore et encore.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">goldi</span>
+        <span class="tok-par">(</span><span class="tok-id">make-goldilocks</span> <span class="tok-num">10</span> <span class="tok-num">30</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldi</span> <span class="tok-num">7</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Too small!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldi</span> <span class="tok-num">256</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Too big!&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">goldi</span> <span class="tok-num">22</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Just right!&quot;</span></code></pre>
+<p>La procédure externe « se ferme sur » (closes over) la procédure interne, lui donnant accès à (et une mémoire de) smallest-ok et biggest-ok.</p>
+<p>Notamment, c&#x27;est le même schéma que Goblins utilise pour implémenter des constructeurs pour ses objets : la procédure externe est le constructeur, la procédure interne est le comportement de l&#x27;objet. (La principale différence est en effet que les objets Goblins engendrés avec spawn sont plus que de simples fermetures.)</p>
+<p>Magnifiquement, nous pouvons aussi construire nos propres cellules cons à partir de pure abstraction en utilisant cette même technique.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">abstract-cons</span> <span class="tok-kw">car</span><span class="tok-id">-data</span> <span class="tok-kw">cdr</span><span class="tok-id">-data</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">method</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-kw">cond</span>
+           <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">method</span> <span class="tok-qsym">&#x27;car</span><span class="tok-par">)</span>
+            <span class="tok-kw">car</span><span class="tok-id">-data</span><span class="tok-par">)</span>
+           <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">method</span> <span class="tok-qsym">&#x27;cdr</span><span class="tok-par">)</span>
+            <span class="tok-kw">cdr</span><span class="tok-id">-data</span><span class="tok-par">)</span>
+           <span class="tok-par">(</span><span class="tok-id">else</span> <span class="tok-par">(</span><span class="tok-kw">error</span> <span class="tok-str">&quot;Unknown method:&quot;</span> <span class="tok-id">method</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">our-cons</span> <span class="tok-par">(</span><span class="tok-id">abstract-cons</span> <span class="tok-qsym">&#x27;foo</span> <span class="tok-qsym">&#x27;bar</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">our-cons</span> <span class="tok-qsym">&#x27;car</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; foo</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">our-cons</span> <span class="tok-qsym">&#x27;cdr</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; bar</span></code></pre>
+<p>En ce sens, les fermetures sont aussi des structures de données construites à partir du flux de code du programme lui-même.</p>
+<p>Les fermetures sont une propriété de la portée lexicale. Nous en tirons parti dans Goblins : les capacités auxquelles un objet a accès ne sont que les capacités qu&#x27;il a dans la portée du comportement de son objet.</p>
+<h2 id="9-itération-et-récursion">9. Itération et récursion</h2>
+<p>Une grande partie de la programmation implique des séquences d&#x27;opérations, en particulier sur des structures de données qui contiennent d&#x27;autres informations. Une procédure particulièrement utile pour la programmation fonctionnelle qui opère sur des listes est map, qui applique la procédure passée en premier argument à chaque élément d&#x27;une liste :</p>
+<p>Par exemple, string-length donne le nombre de caractères qui existent dans une chaîne donnée :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">string-length</span> <span class="tok-str">&quot;cat&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 3</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">string-length</span> <span class="tok-str">&quot;gorilla&quot;</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 7</span></code></pre>
+<p>Ainsi, en utilisant map, nous pourrions facilement construire une liste représentant la longueur de chacune de ses chaînes :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">map</span> <span class="tok-kw">string-length</span> <span class="tok-qsym">&#x27;(</span><span class="tok-str">&quot;cat&quot;</span> <span class="tok-str">&quot;dog&quot;</span> <span class="tok-str">&quot;gorilla&quot;</span> <span class="tok-str">&quot;salamander&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (3 3 7 10)</span></code></pre>
+<p>Nous pourrions aussi fournir une procédure que nous définissons :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">symbol-length</span> <span class="tok-id">sym</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">string-length</span> <span class="tok-par">(</span><span class="tok-id">symbol-&gt;string</span> <span class="tok-id">sym</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">map</span> <span class="tok-id">symbol-length</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">basil</span> <span class="tok-id">oregano</span> <span class="tok-id">parsley</span> <span class="tok-id">thyme</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (5 7 7 5)</span></code></pre>
+<p>En fait, il n&#x27;est pas nécessaire de nommer la procédure… nous pouvons utiliser lambda pour construire une procédure anonyme que nous passons directement à map :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">map</span> <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">str</span><span class="tok-par">)</span>
+             <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;I just love &quot;</span>
+                            <span class="tok-par">(</span><span class="tok-id">string-upcase</span> <span class="tok-id">str</span><span class="tok-par">)</span>
+                            <span class="tok-str">&quot;!!!&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+           <span class="tok-qsym">&#x27;(</span><span class="tok-str">&quot;strawberries&quot;</span> <span class="tok-str">&quot;bananas&quot;</span> <span class="tok-str">&quot;grapes&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (&quot;I just love STRAWBERRIES!!!&quot;</span>
+<span class="tok-com">;     &quot;I just love BANANAS!!!&quot;</span>
+<span class="tok-com">;     &quot;I just love GRAPES!!!&quot;)</span></code></pre>
+<p>map effectue un travail supplémentaire en construisant une liste de résultats à chaque fois. Mais si nous voulions simplement afficher notre amour pour un aliment à l&#x27;écran en utilisant display et que nous ne nous soucions pas d&#x27;opérer davantage sur les données ? Nous pourrions utiliser for-each, qui est similaire à map mais ne renvoie pas de liste de résultats :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">for-each</span> <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">str</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-kw">display</span>
+                   <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;I just love &quot;</span>
+                                  <span class="tok-par">(</span><span class="tok-id">string-upcase</span> <span class="tok-id">str</span><span class="tok-par">)</span>
+                                  <span class="tok-str">&quot;!!!\n&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                <span class="tok-qsym">&#x27;(</span><span class="tok-str">&quot;ice cream&quot;</span> <span class="tok-str">&quot;fudge&quot;</span> <span class="tok-str">&quot;cookies&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; prints:</span>
+<span class="tok-com">;   I just love ICE CREAM!!!</span>
+<span class="tok-com">;   I just love FUDGE!!!</span>
+<span class="tok-com">;   I just love COOKIES!!!</span></code></pre>
+<p>NOTE ! Le texte suivant dans cette sous-section, et même dans le reste du tutoriel Scheme, va au-delà de ce qui est requis pour comprendre le corps principal de notre article « The Heart of Spritely » ! Cependant, cela fera considérablement progresser la compréhension d&#x27;un nouveau venu des mécanismes internes de Scheme.</p>
+<p>Scheme a la propriété surprenante que l&#x27;itération est en fait définie en termes de récursion !</p>
+<p>Voici ce que nous voulons dire. Nous pourrions définir notre propre version de for-each :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-kw">for-each</span> <span class="tok-id">proc</span> <span class="tok-id">lst</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">lst</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>  <span class="tok-com">; End of the list?</span>
+      <span class="tok-qsym">&#x27;done</span>          <span class="tok-com">; We&#x27;re done, so simply return &quot;done&quot;</span>
+      <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">item</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-id">lst</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>  <span class="tok-com">; Otherwise... let&#x27;s fetch this item</span>
+        <span class="tok-par">(</span><span class="tok-id">proc</span> <span class="tok-id">item</span><span class="tok-par">)</span>            <span class="tok-com">; Call the procedure with this item</span>
+        <span class="tok-par">(</span><span class="tok-kw">for-each</span> <span class="tok-id">proc</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-id">lst</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>  <span class="tok-com">; Iterate with the remaining work</span></code></pre>
+<p>Cela appelle proc successivement avec chaque élément de lst jusqu&#x27;à épuisement des éléments. Si vous avez de l&#x27;expérience avec d&#x27;autres langages de programmation, votre attente serait probablement que cette conception pourrait accidentellement « faire exploser la pile ». Cependant, Scheme est intelligent : cette récursion est une récursion terminale, et les implémentations Scheme optimisent les appels terminaux.</p>
+<p>Il est aussi possible de construire des procédures récursives sur des arbres. La procédure suivante (un peu avancée, si vous ne suivez pas ce n&#x27;est pas grave) construit un arbre binaire :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">build-tree</span> <span class="tok-id">depth</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">=</span> <span class="tok-id">depth</span> <span class="tok-num">0</span><span class="tok-par">)</span>
+      <span class="tok-qsym">&#x27;(</span><span class="tok-num">0</span><span class="tok-par">)</span>
+      <span class="tok-par">(</span><span class="tok-id">list</span> <span class="tok-id">depth</span>
+            <span class="tok-par">(</span><span class="tok-id">build-tree</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-id">depth</span> <span class="tok-num">1</span><span class="tok-par">)</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-id">build-tree</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-id">depth</span> <span class="tok-num">1</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">build-tree</span> <span class="tok-num">3</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (3 (2 (1 (0)</span>
+<span class="tok-com">;             (0))</span>
+<span class="tok-com">;          (1 (0)</span>
+<span class="tok-com">;             (0)))</span>
+<span class="tok-com">;       (2 (1 (0)</span>
+<span class="tok-com">;             (0))</span>
+<span class="tok-com">;          (1 (0)</span>
+<span class="tok-com">;             (0))))</span></code></pre>
+<p>Ou, mieux visualisé :</p>
+<pre><code><span class="tok-num">3</span>
+      <span class="tok-id">/</span> \
+     <span class="tok-id">/</span>   \
+    <span class="tok-num">2</span>     <span class="tok-num">2</span>
+   <span class="tok-id">/</span> \   <span class="tok-id">/</span> \
+  <span class="tok-num">1</span>  <span class="tok-num">1</span>   <span class="tok-num">1</span>  <span class="tok-num">1</span>
+ <span class="tok-id">/</span>\  <span class="tok-id">/</span>\ <span class="tok-id">/</span>\  <span class="tok-id">/</span>\
+<span class="tok-num">0</span> <span class="tok-num">0</span> <span class="tok-num">0</span> <span class="tok-num">0</span> <span class="tok-num">0</span> <span class="tok-num">0</span> <span class="tok-num">0</span> <span class="tok-num">0</span></code></pre>
+<p>Cependant, contrairement à for-each, build-tree ne s&#x27;appelle pas lui-même en position terminale. Il n&#x27;y a pas de moyen de simplement « sauter » au début de la procédure sans allouer du travail à faire sur la pile avec la façon dont ce code est écrit : plus de travail doit être fait avant que la pile ne puisse être déchargée.</p>
+<p>Enfin, quelques commodités. Voici deux variantes de let, toutes deux utiles pour les procédures récursives et itératives. La première est letrec qui permet aux procédures de s&#x27;appeler et de se référer entre elles ou elles-mêmes, indépendamment de l&#x27;ordre de définition :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">letrec</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">alice</span>
+                <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-kw">first</span><span class="tok-id">?</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-id">report-status</span> <span class="tok-str">&quot;Alice&quot;</span> <span class="tok-kw">first</span><span class="tok-id">?</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-kw">first</span><span class="tok-id">?</span> <span class="tok-par">(</span><span class="tok-id">bob</span> <span class="tok-bool">#f</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+               <span class="tok-par">(</span><span class="tok-id">bob</span>
+                <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-kw">first</span><span class="tok-id">?</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-id">report-status</span> <span class="tok-str">&quot;Bob&quot;</span> <span class="tok-kw">first</span><span class="tok-id">?</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-kw">first</span><span class="tok-id">?</span> <span class="tok-par">(</span><span class="tok-id">alice</span> <span class="tok-bool">#f</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+               <span class="tok-par">(</span><span class="tok-id">report-status</span>
+                <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">name</span> <span class="tok-kw">first</span><span class="tok-id">?</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-kw">display</span>
+                   <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-id">name</span> <span class="tok-str">&quot; is &quot;</span>
+                                  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-kw">first</span><span class="tok-id">?</span>
+                                      <span class="tok-str">&quot;first&quot;</span>
+                                      <span class="tok-str">&quot;second&quot;</span><span class="tok-par">)</span>
+                                  <span class="tok-str">&quot;!\n&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-id">alice</span> <span class="tok-bool">#t</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">display</span> <span class="tok-str">&quot;-----\n&quot;</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-id">bob</span> <span class="tok-bool">#t</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; prints:</span>
+<span class="tok-com">;   Alice is first!</span>
+<span class="tok-com">;   Bob is second!</span>
+<span class="tok-com">;   -----</span>
+<span class="tok-com">;   Bob is first!</span>
+<span class="tok-com">;   Alice is second!</span></code></pre>
+<p>La deuxième abstraction utile est la variante de let nommée, où un identifiant de nom de boucle apparaît comme premier argument :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">let</span> <span class="tok-id">loop</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">words</span> <span class="tok-qsym">&#x27;(</span><span class="tok-str">&quot;carrot&quot;</span> <span class="tok-str">&quot;potato&quot;</span> <span class="tok-str">&quot;pea&quot;</span> <span class="tok-str">&quot;celery&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                 <span class="tok-par">(</span><span class="tok-id">num-words</span> <span class="tok-num">0</span><span class="tok-par">)</span>
+                 <span class="tok-par">(</span><span class="tok-id">num-chars</span> <span class="tok-num">0</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">words</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-kw">format</span> <span class="tok-bool">#f</span> <span class="tok-str">&quot;We found ~a words and ~a chars!&quot;</span>
+                    <span class="tok-id">num-words</span> <span class="tok-id">num-chars</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-id">loop</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-id">words</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-id">num-words</span> <span class="tok-num">1</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-id">num-chars</span> <span class="tok-par">(</span><span class="tok-kw">string-length</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-id">words</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;We found 4 words and 21 chars!&quot;</span></code></pre>
+<p>Ce qu&#x27;un let nommé fait, c&#x27;est définir la procédure nommée (ici nommée loop) et l&#x27;invoquer immédiatement avec les liaisons initiales du let. La procédure est disponible dans le corps du let pour des appels récursifs (peut-être itératifs) commodes.</p>
+<h2 id="10-mutation-assignation-et-autres-effets-de-bord">10. Mutation, assignation et autres effets de bord</h2>
+<p>Cette section est incluse pour être complète. Notamment, Goblins fournit une approche différente de la plupart de ce qui est présenté ici, dont nous discuterons vers la fin.</p>
+<p>Scheme embarque un moyen de réassigner la valeur courante d&#x27;une variable en utilisant set! :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">chest</span> <span class="tok-qsym">&#x27;sword</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-id">chest</span>
+<span class="tok-com">; =&gt; sword</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">set!</span> <span class="tok-id">chest</span> <span class="tok-qsym">&#x27;gold</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-id">chest</span>
+<span class="tok-com">; =&gt; gold</span></code></pre>
+<p>Cela peut même être combiné avec les techniques montrées dans Fermetures. Par exemple, voici un exemple d&#x27;objet qui compte à rebours à partir d&#x27;un nombre initial n jusqu&#x27;à atteindre zéro, puis renvoie toujours zéro ensuite.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">make-countdown</span> <span class="tok-id">n</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">last-n</span> <span class="tok-id">n</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">zero?</span> <span class="tok-id">n</span><span class="tok-par">)</span>
+              <span class="tok-num">0</span>
+              <span class="tok-par">(</span><span class="tok-kw">begin</span>
+                <span class="tok-par">(</span><span class="tok-id">set!</span> <span class="tok-id">n</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-id">n</span> <span class="tok-num">1</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                <span class="tok-id">last-n</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">cdown</span> <span class="tok-par">(</span><span class="tok-id">make-countdown</span> <span class="tok-num">3</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">cdown</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 3</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">cdown</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 2</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">cdown</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 1</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">cdown</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 0</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">cdown</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 0</span></code></pre>
+<p>Il y a plusieurs choses intéressantes dans cet exemple :</p>
+<ul>
+<li>Nous avons introduit le temps et le changement dans nos calculs. Avant l&#x27;introduction d&#x27;effets de bord tels que l&#x27;assignation, appeler une procédure avec les mêmes arguments produira toujours le même résultat. Mais dans l&#x27;exemple ci-dessus, cdown change sa réponse au fil du temps (même sans recevoir d&#x27;arguments à l&#x27;invocation).</li>
+<li>Comme nous voulons afficher le nombre initial la première fois que la procédure est appelée, nous devons capturer last-n avant d&#x27;utiliser set! pour changer n. Si nous inversons accidentellement cet ordre, nous introduirons un bug où cdown aurait commencé à 2 au lieu de 3 dans l&#x27;exemple ci-dessus.</li>
+<li>Nous voyons aussi ici un nouvel élément de syntaxe intéressant : begin. begin exécute plusieurs expressions en séquence, en renvoyant la valeur de la dernière expression.</li>
+</ul>
+<p>Comme nous voulons montrer le nombre initial la première fois que la procédure est appelée, nous devons capturer last-n avant d&#x27;utiliser set! pour changer n. Si nous inversons accidentellement cet ordre, nous introduirons un bug où cdown aurait commencé à 2 au lieu de 3.</p>
+<pre><code><span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-par">(</span><span class="tok-id">/</span> <span class="tok-num">30</span> <span class="tok-num">5</span><span class="tok-par">)</span><span class="tok-par">)</span> <span class="tok-num">21</span><span class="tok-par">)</span>   <span class="tok-com">; beginning expression</span>
+<span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-num">6</span><span class="tok-par">)</span> <span class="tok-num">21</span><span class="tok-par">)</span>          <span class="tok-com">; simplify: (/ 30 5) =&gt; 6</span>
+<span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-num">2</span> <span class="tok-num">21</span><span class="tok-par">)</span>                <span class="tok-com">; simplify: (- 8 6)  =&gt; 2</span>
+<span class="tok-num">42</span>                      <span class="tok-com">; simplify: (* 2 21) =&gt; 42</span></code></pre>
+<p>Ce dernier est intéressant. Avant l&#x27;introduction d&#x27;effets (tels que l&#x27;assignation montrée ci-dessus, l&#x27;affichage à l&#x27;écran, la journalisation dans un fichier ou une base de données, etc), il n&#x27;y a jamais de raison d&#x27;utiliser begin. Pour comprendre cela, rappelons la méthode de substitution démontrée plus tôt.</p>
+<p>Avant les effets, chaque procédure invoquée sert à calculer une nouvelle partie du programme. Mais comme chaque branche de if n&#x27;évalue qu&#x27;une seule expression, nous devons fournir un moyen de séquencer la clause alternative afin de pouvoir à la fois faire set! puis renvoyer une valeur. En Scheme, cela est fait avec begin.</p>
+<p>Cependant, en introduisant la mutation et les effets de bord, nous avons introduit un nouveau concept puissant mais dangereux dans notre programme : le temps. Nos programmes ne sont plus purement fonctionnels, le temps les a rendus impératifs : fais ceci, puis fais cela. Le temps, c&#x27;est le changement, et le changement rend les choses difficiles.</p>
+<p>Malgré la prudence, le changement peut être souhaitable. Nous vivons dans un monde avec du temps et du changement, et nos programmes aussi trop souvent. Scheme a une convention de nommage (quelque peu incohérente) pour observer le temps et le changement : l&#x27;ajout d&#x27;un suffixe !, comme nous l&#x27;avons vu avec set!.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">vec</span> <span class="tok-par">(</span><span class="tok-id">vector</span> <span class="tok-qsym">&#x27;a</span> <span class="tok-qsym">&#x27;b</span> <span class="tok-qsym">&#x27;c</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-id">vec</span>
+<span class="tok-com">; =&gt; #(a b c)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">vector-ref</span> <span class="tok-id">vec</span> <span class="tok-num">1</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; b</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">vector-set!</span> <span class="tok-id">vec</span> <span class="tok-num">1</span> <span class="tok-qsym">&#x27;boop</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">vector-ref</span> <span class="tok-id">vec</span> <span class="tok-num">1</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; boop</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-id">vec</span>
+<span class="tok-com">; =&gt; #(a boop c)</span></code></pre>
+<p>Ces deux exemples ressemblent à de la mutation. Cependant, nous avons déjà vu une forme différente d&#x27;effets de bord dans ce tutoriel, à savoir display, qui écrit à l&#x27;écran. En fait, display lui-même s&#x27;appuie sur l&#x27;idée de ports, qui sont des mécanismes en Scheme pour lire et écrire depuis et vers des périphériques d&#x27;entrée et de sortie.</p>
+<p>Ces deux exemples ressemblent à de la mutation. Cependant, nous avons déjà vu une forme différente d&#x27;effets de bord dans ce tutoriel, à savoir display, qui écrit à l&#x27;écran. En fait, display lui-même s&#x27;appuie sur l&#x27;idée de ports, qui sont des mécanismes en Scheme pour écrire dans des flux de sortie.</p>
+<p>Tous ces éléments portent les mêmes défis que set!. Pour faire simple, l&#x27;introduction du temps ambiant rend nos programmes moins intemporels. Cependant, il s&#x27;avère que nous ne pouvons pas éliminer tout le temps et le changement de nos ordinateurs, comme l&#x27;illustre cet ensemble imbriqué de citations :</p>
+<p>— Extrait de Land of Lisp de Conrad Barski, M.D.</p>
+<p>Comme Simon et Conrad le soulignent, le défi de la programmation fonctionnelle est que même si les effets de bord peuvent être dangereux, ce sont en un sens tout ce que l&#x27;utilisateur veut vraiment. À un moment donné, pour qu&#x27;un ordinateur soit utile, des entrées doivent être lues depuis le clavier, des fichiers, etc., et des sorties doivent être écrites.</p>
+<h2 id="11-sur-lextensibilité-de-scheme-et-des-lisp-en-général">11. Sur l&#x27;extensibilité de Scheme (et des Lisp en général)</h2>
+<p>Disons que nous aimerions une nouvelle syntaxe. Par exemple, peut-être voulons-nous exécuter plusieurs morceaux de code en séquence quand une condition est remplie. Nous pourrions écrire :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">our-test</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-kw">begin</span>
+      <span class="tok-par">(</span><span class="tok-id">do-thing-1</span><span class="tok-par">)</span>
+      <span class="tok-par">(</span><span class="tok-id">do-thing-2</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Mais c&#x27;est un peu moche. Et si nous créions une nouvelle syntaxe spécifiquement pour ce propos ?</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-par">(</span><span class="tok-id">our-test</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-id">do-thing-1</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-id">do-thing-2</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>when ne peut pas être construite comme une fonction parce que nous ne voulons pas exécuter (do-thing-1) ou (do-thing-2) à moins que (our-test) soit vrai. Nous avons besoin d&#x27;une nouvelle syntaxe.</p>
+<p>Pourrions-nous construire nous-mêmes la nouvelle syntaxe ? En nous rappelant que nous pouvons « écrire du Lisp en Lisp », la réponse semble être oui :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-id">test</span> . <span class="tok-id">body</span><span class="tok-par">)</span>
+        `<span class="tok-par">(</span><span class="tok-kw">if</span> ,<span class="tok-id">test</span>
+             ,<span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;begin</span> <span class="tok-id">body</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">our-test</span><span class="tok-par">)</span>
+        <span class="tok-qsym">&#x27;(</span><span class="tok-id">do-thing-1</span><span class="tok-par">)</span>
+        <span class="tok-qsym">&#x27;(</span><span class="tok-id">do-thing-2</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (if (our-test)</span>
+<span class="tok-com">;        (begin</span>
+<span class="tok-com">;          (do-thing-1)</span>
+<span class="tok-com">;          (do-thing-2)))</span></code></pre>
+<p>Cela construit bien la syntaxe appropriée ! Et cela démontre que notre affirmation selon laquelle le Lisp peut « écrire du code qui écrit du code » est effectivement vraie.</p>
+<p>Cependant, il y a deux problèmes évidents avec cette première tentative :</p>
+<ul>
+<li>Nous avons dû citer chaque argument passé à when. C&#x27;est pénible à faire.</li>
+<li>when n&#x27;exécute pas réellement son code, il renvoie juste la structure citée vers laquelle le code devrait s&#x27;étendre.</li>
+</ul>
+<p>Cependant, avec un seul ajustement, notre procédure peut être transformée en une « macro » : un type spécial de procédure utilisé par le compilateur pour étendre le code. Voici tout ce que nous avons à faire :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define-macro</span> <span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-id">test</span> . <span class="tok-id">body</span><span class="tok-par">)</span>
+  `<span class="tok-par">(</span><span class="tok-kw">if</span> ,<span class="tok-id">test</span>
+       ,<span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-qsym">&#x27;begin</span> <span class="tok-id">body</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Tout ce que nous avions à faire était de renommer define en define-macro ! Maintenant Scheme sait qu&#x27;il doit utiliser cela pour l&#x27;expansion de code. Cela nous permet de définir de nouveaux types de formes syntaxiques.</p>
+<p>define-macro montre très clairement ce que les macros en Lisp et Scheme font : elles opèrent sur la structure. Construire manuellement une structure de liste comme ceci est la façon dont les macros en Common Lisp fonctionnent. Cependant, ce n&#x27;est pas la manière générale d&#x27;écrire des macros en Scheme. Scheme fournit plutôt des règles de transformation syntaxique.</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define-syntax-rule</span> <span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-id">test</span> <span class="tok-id">body</span> ...<span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-id">test</span>
+      <span class="tok-par">(</span><span class="tok-kw">begin</span> <span class="tok-id">body</span> ...<span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>define-syntax-rule utilise le filtrage par motif (pattern matching) pour implémenter des macros. Le premier argument de define-syntax-rule décrit le motif que l&#x27;utilisateur saisira, et le second décrit le modèle (template) qui sera développé. Nous pouvons aussi remarquer que body ... signifie que le corps peut contenir zéro ou plusieurs expressions.</p>
+<p>Au final, la version Scheme des définitions de syntaxe est moins évidente quant à son fonctionnement interne que la version define-macro. Cependant, un problème survient dans les systèmes de transformation syntaxique appelé hygiène : une forme syntaxique / macro ne devrait pas capturer accidentellement des identifiants. Heureusement, le système de macros de Scheme est hygiénique.</p>
+<p>Maintenant que nous savons comment produire de la nouvelle syntaxe à la manière Scheme, voyons si nous pouvons nous rendre la vie plus pratique qu&#x27;avant. Reprenons notre utilisation de for-each d&#x27;avant :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">for-each</span> <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">str</span><span class="tok-par">)</span>
+                  <span class="tok-par">(</span><span class="tok-kw">display</span>
+                   <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;I just love &quot;</span>
+                                  <span class="tok-par">(</span><span class="tok-id">string-upcase</span> <span class="tok-id">str</span><span class="tok-par">)</span>
+                                  <span class="tok-str">&quot;!!!\n&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                <span class="tok-qsym">&#x27;(</span><span class="tok-str">&quot;strawberries&quot;</span> <span class="tok-str">&quot;bananas&quot;</span> <span class="tok-str">&quot;grapes&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; prints:</span>
+<span class="tok-com">;   I just love STRAWBERRIES!!!</span>
+<span class="tok-com">;   I just love BANANAS!!!</span>
+<span class="tok-com">;   I just love GRAPES!!!</span></code></pre>
+<p>Cela fonctionne, mais c&#x27;est aussi inutilement fastidieux. Cette lambda est un détail inutile ! Une petite nouvelle définition de syntaxe nous permet de nettoyer les choses :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define-syntax-rule</span> <span class="tok-par">(</span><span class="tok-id">for</span> <span class="tok-par">(</span><span class="tok-id">item</span> <span class="tok-id">lst</span><span class="tok-par">)</span> <span class="tok-id">body</span> ...<span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">for-each</span> <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">item</span><span class="tok-par">)</span>
+              <span class="tok-id">body</span> ...<span class="tok-par">)</span>
+            <span class="tok-id">lst</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Essayons :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">for</span> <span class="tok-par">(</span><span class="tok-id">str</span> <span class="tok-qsym">&#x27;(</span><span class="tok-str">&quot;strawberries&quot;</span> <span class="tok-str">&quot;bananas&quot;</span> <span class="tok-str">&quot;grapes&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">display</span>
+         <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;I just love &quot;</span>
+                        <span class="tok-par">(</span><span class="tok-id">string-upcase</span> <span class="tok-id">str</span><span class="tok-par">)</span>
+                        <span class="tok-str">&quot;!!!\n&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; prints:</span>
+<span class="tok-com">;   I just love STRAWBERRIES!!!</span>
+<span class="tok-com">;   I just love BANANAS!!!</span>
+<span class="tok-com">;   I just love GRAPES!!!</span></code></pre>
+<p>Ça marche ! C&#x27;est beaucoup plus facile à lire.</p>
+<p>Nous n&#x27;avons pas besoin de nous arrêter là. La fonctionnalité methods de Spritely Goblins est un exemple de macro. Voici une version simplifiée :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define-syntax-rule</span> <span class="tok-par">(</span><span class="tok-id">methods</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">method-id</span> <span class="tok-id">method-args</span> ...<span class="tok-par">)</span>
+                              <span class="tok-id">body</span> ...<span class="tok-par">)</span> ...<span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">method</span> . <span class="tok-id">args</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-kw">letrec</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">method-id</span>
+              <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">method-args</span> ...<span class="tok-par">)</span>
+                <span class="tok-id">body</span> ...<span class="tok-par">)</span><span class="tok-par">)</span> ...<span class="tok-par">)</span>
+      <span class="tok-par">(</span><span class="tok-kw">cond</span>
+       <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">method</span> <span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-id">method-id</span><span class="tok-par">)</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">apply</span> <span class="tok-id">method-id</span> <span class="tok-id">args</span><span class="tok-par">)</span><span class="tok-par">)</span> ...
+       <span class="tok-par">(</span><span class="tok-id">else</span>
+        <span class="tok-par">(</span><span class="tok-kw">error</span> <span class="tok-str">&quot;No such method:&quot;</span> <span class="tok-id">method</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Nous pouvons voir ici simultanément à quel point les exemples de filtrage par motif de style Scheme sont expressifs, mais aussi comment avec plusieurs couches d&#x27;ellipses (les ...), il peut être un peu difficile de voir comment l développeur de code déballe les choses.</p>
+<p>Mais ne nous en inquiétons pas pour l&#x27;instant, et montrons plutôt un exemple d&#x27;utilisation :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">make-enemy</span> <span class="tok-id">name</span> <span class="tok-id">hp</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-id">methods</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">get-name</span><span class="tok-par">)</span>
+          <span class="tok-id">name</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">damage-me</span> <span class="tok-id">weapon</span> <span class="tok-id">hp-lost</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-kw">cond</span>
+           <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">dead?</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-kw">format</span> <span class="tok-bool">#t</span> <span class="tok-str">&quot;Poor ~a is already dead!\n&quot;</span> <span class="tok-id">name</span><span class="tok-par">)</span><span class="tok-par">)</span>
+           <span class="tok-par">(</span><span class="tok-id">else</span>
+            <span class="tok-par">(</span><span class="tok-id">set!</span> <span class="tok-id">hp</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-id">hp</span> <span class="tok-id">hp-lost</span><span class="tok-par">)</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-kw">format</span> <span class="tok-bool">#t</span> <span class="tok-str">&quot;You attack ~a, doing ~a damage!\n&quot;</span>
+                    <span class="tok-id">name</span> <span class="tok-id">hp-lost</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">dead?</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-id">&lt;=</span> <span class="tok-id">hp</span> <span class="tok-num">0</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">hobgob</span>
+        <span class="tok-par">(</span><span class="tok-id">make-enemy</span> <span class="tok-str">&quot;Hobgoblin&quot;</span> <span class="tok-num">25</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">hobgob</span> <span class="tok-qsym">&#x27;get-name</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &quot;Hobgoblin&quot;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">hobgob</span> <span class="tok-qsym">&#x27;dead?</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">hobgob</span> <span class="tok-qsym">&#x27;damage-me</span> <span class="tok-str">&quot;club&quot;</span> <span class="tok-num">10</span><span class="tok-par">)</span>
+<span class="tok-com">; prints: You attack Hobgoblin, doing 10 damage!</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">hobgob</span> <span class="tok-qsym">&#x27;damage-me</span> <span class="tok-str">&quot;sword&quot;</span> <span class="tok-num">20</span><span class="tok-par">)</span>
+<span class="tok-com">; prints: You attack Hobgoblin, doing 20 damage!</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">hobgob</span> <span class="tok-qsym">&#x27;damage-me</span> <span class="tok-str">&quot;pickle&quot;</span> <span class="tok-num">2</span><span class="tok-par">)</span>
+<span class="tok-com">; prints: Poor Hobgoblin is already dead!</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">hobgob</span> <span class="tok-qsym">&#x27;dead?</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span></code></pre>
+<p>Nous pouvons aller plus loin. Nous pouvons étendre Scheme pour inclure la programmation logique, nous pouvons ajouter le filtrage par motif, etc etc etc. En effet, nous utiliserons un système de filtrage par motif inclus dans la bibliothèque standard de Guile dans la prochaine sous-section.</p>
+<p>Grâce à l&#x27;extensibilité syntaxique du Lisp/Scheme, les fonctionnalités avancées de langage de programmation peuvent être implémentées comme des bibliothèques plutôt que comme des sous-langages entièrement séparés. Plusieurs domaines problématiques peuvent être combinés en un seul système. Pour cette raison, nous pensons que c&#x27;est un énorme avantage.</p>
+<p>C&#x27;est aussi libérateur. Dans d&#x27;autres langages de programmation, les utilisateurs doivent prier à l&#x27;autel des implémenteurs du langage pour que des fonctionnalités apparaissent dans la prochaine version officielle du langage, fonctionnalités qui ne seraient que quelques petites lignes simples de code.</p>
+<p>C&#x27;est un vrai pouvoir. Mais il y a plus. Dans la prochaine section, nous allons déverrouiller Scheme lui-même, nous permettant de configurer et d&#x27;expérimenter avec ses mécanismes sous-jacents, dans une quantité de code étonnamment compacte.</p>
+<h2 id="12-scheme-en-scheme">12. Scheme en Scheme</h2>
+<p>Voici une implémentation fonctionnelle de Scheme écrite en Scheme :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-id">use-modules</span> <span class="tok-par">(</span><span class="tok-id">ice-9</span> <span class="tok-kw">match</span><span class="tok-par">)</span><span class="tok-par">)</span>
+
+<span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">env-lookup</span> <span class="tok-id">env</span> <span class="tok-id">name</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">match</span> <span class="tok-par">(</span><span class="tok-kw">assoc</span> <span class="tok-id">name</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">_key</span> . <span class="tok-id">val</span><span class="tok-par">)</span>
+     <span class="tok-id">val</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-id">_</span>
+     <span class="tok-par">(</span><span class="tok-kw">error</span> <span class="tok-str">&quot;Variable unbound:&quot;</span> <span class="tok-id">name</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+
+<span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">extend-env</span> <span class="tok-id">env</span> <span class="tok-id">names</span> <span class="tok-id">vals</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">names</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+      <span class="tok-id">env</span>
+      <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-id">names</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-id">vals</span><span class="tok-par">)</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-id">extend-env</span> <span class="tok-id">env</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-id">names</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-id">vals</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+
+<span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">expr</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">match</span> <span class="tok-id">expr</span>
+    <span class="tok-com">;; Support builtin types</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-kw">or</span> <span class="tok-bool">#t</span> <span class="tok-bool">#f</span> <span class="tok-par">(</span><span class="tok-id">?</span> <span class="tok-id">number?</span><span class="tok-par">)</span><span class="tok-par">)</span>
+     <span class="tok-id">expr</span><span class="tok-par">)</span>
+    <span class="tok-com">;; Quoting</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-qsym">&#x27;quote</span> <span class="tok-id">quoted-expr</span><span class="tok-par">)</span>
+     <span class="tok-id">quoted-expr</span><span class="tok-par">)</span>
+    <span class="tok-com">;; Variable lookup</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">?</span> <span class="tok-id">symbol?</span> <span class="tok-id">name</span><span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-id">env-lookup</span> <span class="tok-id">env</span> <span class="tok-id">name</span><span class="tok-par">)</span><span class="tok-par">)</span>
+    <span class="tok-com">;; Conditionals</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-qsym">&#x27;if</span> <span class="tok-id">test</span> <span class="tok-id">consequent</span> <span class="tok-id">alternate</span><span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">test</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">consequent</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">alternate</span> <span class="tok-id">env</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+    <span class="tok-com">;; Lambdas (Procedures)</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-qsym">&#x27;lambda</span> <span class="tok-par">(</span><span class="tok-id">args</span> ...<span class="tok-par">)</span> <span class="tok-id">body</span><span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span>. <span class="tok-id">vals</span><span class="tok-par">)</span>
+       <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">body</span> <span class="tok-par">(</span><span class="tok-id">extend-env</span> <span class="tok-id">env</span> <span class="tok-id">args</span> <span class="tok-id">vals</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+    <span class="tok-com">;; Procedure Invocation (Application)</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">proc-expr</span> <span class="tok-id">arg-exprs</span> ...<span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-kw">apply</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">proc-expr</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-kw">map</span> <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">arg-expr</span><span class="tok-par">)</span>
+                   <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">arg-expr</span> <span class="tok-id">env</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                 <span class="tok-id">arg-exprs</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Sans les commentaires, les lignes vides, et l&#x27;import de filtrage par motif en haut (non nécessaire, mais pratique), cela ne fait que 30 lignes de code. Cet évaluateur, bien que minimal, est suffisamment complet pour pouvoir calculer tout ce que nous pouvons imaginer. (Vous pourriez même l&#x27;exécuter dans un autre évaluateur Scheme !)</p>
+<p>Notre évaluateur prend deux arguments, une expression Scheme expr et un environnement env. La structure « lispy » de Scheme est d&#x27;un grand secours ici, puisque comme nous l&#x27;avons appris nous pouvons facilement citer des sections entières de code. (En effet, c&#x27;est exactement ce que nous allons faire.)</p>
+<p>Voir c&#x27;est croire. Faisons quelques calculs arithmétiques simples, en passant quelques procédures à l&#x27;environnement par défaut qui peuvent faire des maths :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">math-env</span>
+  `<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">+</span> . ,<span class="tok-id">+</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-id">-</span> . ,<span class="tok-id">-</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-id">*</span> . ,<span class="tok-id">*</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-id">/</span> . ,<span class="tok-id">/</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Comme nous pouvons le voir, le premier exemple de « méthode de substitution » que nous avons écrit fonctionne parfaitement en utilisant cet environnement :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-par">(</span><span class="tok-id">/</span> <span class="tok-num">30</span> <span class="tok-num">5</span><span class="tok-par">)</span><span class="tok-par">)</span> <span class="tok-num">21</span><span class="tok-par">)</span>
+                <span class="tok-id">math-env</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 42</span></code></pre>
+<p>Quoi donc, c&#x27;est la même réponse que nous avons obtenue dans notre propre programme !</p>
+<p>Nous pouvons aussi créer une lambda et l&#x27;appliquer. Créons-en une qui peut élever un nombre au carré :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span><span class="tok-par">)</span>
+                    <span class="tok-par">(</span><span class="tok-id">*</span> <span class="tok-id">x</span> <span class="tok-id">x</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                  <span class="tok-num">4</span><span class="tok-par">)</span>
+                <span class="tok-id">math-env</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 16</span></code></pre>
+<p>Joli, ça marche parfaitement.</p>
+<p>Faisons quelque chose de plus avancé. En ne fournissant que deux opérateurs, + et =, nous sommes capables de calculer la suite de Fibonacci :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">fib-program</span>
+        <span class="tok-qsym">&#x27;(</span><span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">prog</span> <span class="tok-id">arg</span><span class="tok-par">)</span>   <span class="tok-com">; boot</span>
+            <span class="tok-par">(</span><span class="tok-id">prog</span> <span class="tok-id">prog</span> <span class="tok-id">arg</span><span class="tok-par">)</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">fib</span> <span class="tok-id">n</span><span class="tok-par">)</span>      <span class="tok-com">; main program</span>
+            <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">=</span> <span class="tok-id">n</span> <span class="tok-num">0</span><span class="tok-par">)</span>
+                <span class="tok-num">0</span>
+                <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">=</span> <span class="tok-id">n</span> <span class="tok-num">1</span><span class="tok-par">)</span>
+                    <span class="tok-num">1</span>
+                    <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-par">(</span><span class="tok-id">fib</span> <span class="tok-id">fib</span> <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-id">n</span> <span class="tok-num">-1</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                       <span class="tok-par">(</span><span class="tok-id">fib</span> <span class="tok-id">fib</span> <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-id">n</span> <span class="tok-num">-2</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+          <span class="tok-num">10</span><span class="tok-par">)</span><span class="tok-par">)</span>                 <span class="tok-com">; argument</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-id">fib-env</span>
+        `<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">+</span> . ,<span class="tok-id">+</span><span class="tok-par">)</span>
+          <span class="tok-par">(</span><span class="tok-id">=</span> . ,<span class="tok-id">=</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">fib-program</span> <span class="tok-id">fib-env</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 55</span></code></pre>
+<p>Cela semble magique. Mais ça marche ! L&#x27;évaluateur effectue réellement le calcul sous-jacent, en utilisant simplement l&#x27;addition (sur les nombres positifs et négatifs) et des procédures de vérification d&#x27;égalité numérique, que nous avons fournies.</p>
+<p>Le programme principal doit pouvoir s&#x27;appeler lui-même, donc la première procédure (étiquetée boot) prend un programme et un argument et invoque la procédure avec elle-même et cet argument. La seconde procédure (étiquetée main program) se prend elle-même comme argument, ce qui lui permet de se référer récursivement à elle-même.</p>
+<p>Notre évaluateur peut aussi être facilement compris. Décomposons-le section par section.</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">env-lookup</span> <span class="tok-id">env</span> <span class="tok-id">name</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">match</span> <span class="tok-par">(</span><span class="tok-kw">assoc</span> <span class="tok-id">name</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">_key</span> . <span class="tok-id">val</span><span class="tok-par">)</span>
+     <span class="tok-id">val</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-id">_</span>
+     <span class="tok-par">(</span><span class="tok-kw">error</span> <span class="tok-str">&quot;Variable unbound:&quot;</span> <span class="tok-id">name</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Celle-ci est facile. Nous définissons les environnements comme des listes d&#x27;association, donc tout ce que env-lookup fait est de chercher un nom correspondant dans la liste. Les ajouts plus récents seront trouvés en premier, ce qui signifie que le même nom défini dans une portée plus profonde masquera le parent.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">env-lookup</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">(</span><span class="tok-id">foo</span> . <span class="tok-id">newer-foo</span><span class="tok-par">)</span>
+                    <span class="tok-par">(</span><span class="tok-id">bar</span> . <span class="tok-id">bar</span><span class="tok-par">)</span>
+                    <span class="tok-par">(</span><span class="tok-id">foo</span> . <span class="tok-id">older-foo</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                  <span class="tok-qsym">&#x27;foo</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; &#x27;newer-foo</span></code></pre>
+<p>La suivante est un utilitaire :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">extend-env</span> <span class="tok-id">env</span> <span class="tok-id">names</span> <span class="tok-id">vals</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">eq?</span> <span class="tok-id">names</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+      <span class="tok-id">env</span>
+      <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-par">(</span><span class="tok-kw">cons</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-id">names</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-kw">car</span> <span class="tok-id">vals</span><span class="tok-par">)</span><span class="tok-par">)</span>
+            <span class="tok-par">(</span><span class="tok-id">extend-env</span> <span class="tok-id">env</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-id">names</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-kw">cdr</span> <span class="tok-id">vals</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>extend-env prend un environnement et une liste de noms et une liste parallèle de valeurs. C&#x27;est une commodité que nous utiliserons dans les définitions de procédures plus tard. Une fois encore, facilement compris par l&#x27;usage :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">extend-env</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">(</span><span class="tok-id">foo</span> . <span class="tok-id">foo-val</span><span class="tok-par">)</span><span class="tok-par">)</span>
+                  <span class="tok-qsym">&#x27;(</span><span class="tok-id">bar</span> <span class="tok-id">quux</span><span class="tok-par">)</span>
+                  <span class="tok-qsym">&#x27;(</span><span class="tok-id">bar-val</span> <span class="tok-id">quux-val</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; ((bar . bar-val)</span>
+<span class="tok-com">;     (quux . quux-val)</span>
+<span class="tok-com">;     (foo . foo-val))</span></code></pre>
+<p>Et maintenant nous arrivons à l&#x27;évaluateur. La coquille de evaluate ressemble à ceci :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">expr</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">match</span> <span class="tok-id">expr</span>
+    <span class="tok-par">(</span><span class="tok-id">&lt;MATCH-PATTERN&gt;</span>
+     <span class="tok-id">&lt;MATCH-BODY&gt;</span> ...<span class="tok-par">)</span> ...<span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>evaluate prend deux arguments :</p>
+<ul>
+<li>expr : l&#x27;expression à évaluer</li>
+<li>env : l&#x27;environnement dans lequel nous allons évaluer l&#x27;expression</li>
+</ul>
+<p>Pour le corps de evaluate, nous dispatchons notre comportement selon les motifs qui correspondent à expr. Nous utilisons match de la syntaxe de filtrage par motif de Guile (qui vient de notre import de module en haut). L&#x27;essentiel est que si un &lt;MATCH-PATTERN&gt; correspond, le &lt;MATCH-BODY&gt; correspondant est exécuté.</p>
+<p>Donc, maintenant tout ce que nous avons à faire est de regarder chaque motif que nous supportons. Le premier est facile :</p>
+<pre><code><span class="tok-com">;; Support builtin types</span>
+<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-kw">or</span> <span class="tok-bool">#t</span> <span class="tok-bool">#f</span> <span class="tok-par">(</span><span class="tok-id">?</span> <span class="tok-id">number?</span><span class="tok-par">)</span><span class="tok-par">)</span>
+ <span class="tok-id">expr</span><span class="tok-par">)</span></code></pre>
+<p>Le or dit que nous pouvons correspondre à l&#x27;un de ses motifs contenus. Les deux premiers sont littéralement les valeurs vrai et faux de Scheme lui-même. Les parenthèses commençant par un symbole ? indiquent que nous allons essayer de correspondre à un prédicat, dans ce cas number? :</p>
+<p>En d&#x27;autres termes, ce qui précède permet :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-bool">#t</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-bool">#f</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-num">33</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 33</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-num">-2</span><span class="tok-id">/3</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; -2/3</span></code></pre>
+<p>C&#x27;était facile ! Le suivant est aussi facile :</p>
+<pre><code><span class="tok-com">;; Quoting</span>
+<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-qsym">&#x27;quote</span> <span class="tok-id">quoted-expr</span><span class="tok-par">)</span>
+ <span class="tok-id">quoted-expr</span><span class="tok-par">)</span></code></pre>
+<p>Rappelez-vous que &#x27;foo est juste un raccourci pour (quote foo), et de même &#x27;(1 2 3) est un raccourci pour (quote (1 2 3)). Dans ce motif, nous cherchons tout ce qui correspond à une liste commençant par le symbole &#x27;quote et un second élément qui est l&#x27;expression à citer :</p>
+<p>En d&#x27;autres termes, ce qui précède permet :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> &#x27;<span class="tok-qsym">&#x27;foo</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; foo</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> &#x27;<span class="tok-qsym">&#x27;(</span><span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-num">3</span><span class="tok-par">)</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (1 2 3)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-par">(</span><span class="tok-kw">quote</span> <span class="tok-par">(</span><span class="tok-num">1</span> <span class="tok-num">2</span> <span class="tok-num">3</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (1 2 3)</span></code></pre>
+<p>Ces deux derniers sont les mêmes. Notez que nous citons deux fois : une fois pour citer tout le programme à exécuter, et une fois dans le programme cité pour dire que nous voulons citer une expression.</p>
+<p>Jusqu&#x27;ici tout va bien. Le suivant est encore assez facile :</p>
+<pre><code><span class="tok-com">;; Variable lookup</span>
+<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">?</span> <span class="tok-id">symbol?</span> <span class="tok-id">name</span><span class="tok-par">)</span>
+ <span class="tok-par">(</span><span class="tok-id">env-lookup</span> <span class="tok-id">env</span> <span class="tok-id">name</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>La partie (? symbol? name) lie name au composant correspondant. (Dans ce cas, name sera lié à la même valeur que l&#x27;expr contre laquelle il a été comparé, mais cela améliore un peu la lisibilité.)</p>
+<p>Quant au corps… eh bien, c&#x27;est assez simple ! Nous avons déjà examiné comment env-lookup fonctionne. En d&#x27;autres termes si nous voyons un symbole (pas un symbole cité bien sûr, cela a déjà été traité), nous recherchons sa valeur correspondante dans l&#x27;environnement.</p>
+<p>En d&#x27;autres termes, ce qui précède permet :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-qsym">&#x27;x</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">(</span><span class="tok-id">x</span> . <span class="tok-num">33</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 33</span></code></pre>
+<p>Cependant, cela permettra aussi les recherches de variables que nous définissons via des applications de lambda :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span><span class="tok-par">)</span> <span class="tok-id">x</span><span class="tok-par">)</span> <span class="tok-num">33</span><span class="tok-par">)</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 33</span></code></pre>
+<p>Bien sûr, nous n&#x27;en sommes pas encore arrivés à lambda ! Mais nous y sommes presque.</p>
+<p>Le suivant, les conditionnels, s&#x27;avère aussi être assez facile :</p>
+<pre><code><span class="tok-com">;; Conditionals</span>
+<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-qsym">&#x27;if</span> <span class="tok-id">test</span> <span class="tok-id">consequent</span> <span class="tok-id">alternate</span><span class="tok-par">)</span>
+ <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">test</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">consequent</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">alternate</span> <span class="tok-id">env</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>En d&#x27;autres termes, une liste commençant par le symbole &#x27;if sera reconnue, avec les trois sous-expressions suivant &#x27;if liées aux variables test, consequent, et alternate dans le corps de la correspondance. Nous utilisons le if sous-jacent de Scheme, et évaluons d&#x27;abord test à nouveau dans l&#x27;environnement, puis évaluons la branche appropriée.</p>
+<p>D&#x27;accord, maintenant il est temps de construire des procédures. Celle-ci est un peu plus compliquée, mais au final pas trop compliquée non plus :</p>
+<pre><code><span class="tok-com">;; Lambdas (Procedures)</span>
+<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-qsym">&#x27;lambda</span> <span class="tok-par">(</span><span class="tok-id">args</span> ...<span class="tok-par">)</span> <span class="tok-id">body</span><span class="tok-par">)</span>
+ <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span>. <span class="tok-id">vals</span><span class="tok-par">)</span>
+   <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">body</span> <span class="tok-par">(</span><span class="tok-id">extend-env</span> <span class="tok-id">env</span> <span class="tok-id">args</span> <span class="tok-id">vals</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Le motif ici cherche une liste commençant par &#x27;lambda, avec le second membre de la liste étant l&#x27;ensemble des arguments, le corps étant capturé comme body. Nous renvoyons ensuite une procédure qui est prête à être évaluée avec le même nombre d&#x27;arguments.</p>
+<p>En d&#x27;autres termes, ce qui précède permet :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-qsym">&#x27;(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span> <span class="tok-id">y</span><span class="tok-par">)</span> <span class="tok-id">x</span><span class="tok-par">)</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+       <span class="tok-qsym">&#x27;first</span> <span class="tok-qsym">&#x27;second</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; first</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-qsym">&#x27;(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">x</span> <span class="tok-id">y</span><span class="tok-par">)</span> <span class="tok-id">y</span><span class="tok-par">)</span> <span class="tok-qsym">&#x27;(</span><span class="tok-par">)</span><span class="tok-par">)</span>
+       <span class="tok-qsym">&#x27;first</span> <span class="tok-qsym">&#x27;second</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; second</span></code></pre>
+<p>Il ne reste plus qu&#x27;une seule pièce… l&#x27;application !</p>
+<pre><code><span class="tok-com">;; Procedure Invocation (Application)</span>
+<span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">proc-expr</span> <span class="tok-id">arg-exprs</span> ...<span class="tok-par">)</span>
+ <span class="tok-par">(</span><span class="tok-kw">apply</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">proc-expr</span> <span class="tok-id">env</span><span class="tok-par">)</span>
+        <span class="tok-par">(</span><span class="tok-kw">map</span> <span class="tok-par">(</span><span class="tok-kw">lambda</span> <span class="tok-par">(</span><span class="tok-id">arg-expr</span><span class="tok-par">)</span>
+               <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-id">arg-expr</span> <span class="tok-id">env</span><span class="tok-par">)</span><span class="tok-par">)</span>
+             <span class="tok-id">arg-exprs</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>C&#x27;est la pièce d&#x27;application de procédure à usage général du puzzle ! À ce stade, le motif correspondra à n&#x27;importe quelle liste avec un ou plusieurs éléments, déterminant que cela doit signifier une procédure appliquée à des arguments. Nous évaluons proc-expr, représentant la procédure à appliquer, puis nous évaluons chaque arg-expr et appliquons la procédure résultante à ces valeurs.</p>
+<p>En d&#x27;autres termes, ce qui précède permet :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">evaluate</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">*</span> <span class="tok-par">(</span><span class="tok-id">-</span> <span class="tok-num">8</span> <span class="tok-par">(</span><span class="tok-id">/</span> <span class="tok-num">30</span> <span class="tok-num">5</span><span class="tok-par">)</span><span class="tok-par">)</span> <span class="tok-num">21</span><span class="tok-par">)</span>
+                <span class="tok-id">math-env</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; 42</span></code></pre>
+<p>Et avec toutes les pièces combinées, nous avons assez de puissance non seulement pour calculer la suite de Fibonacci, mais tout problème calculable imaginable !</p>
+<p>Pour être juste, cela emprunte une portion de la puissance sous-jacente de Scheme, mais pas autant qu&#x27;il pourrait y paraître… certainement moins que beaucoup de langages implémentés au-dessus d&#x27;autres langages (certainement, certainement beaucoup moins que Clojure n&#x27;emprunte à Java, par exemple).</p>
+<p>C&#x27;est aussi un langage à sécurité par capacités ! En dehors d&#x27;une boucle infinie consommant trop de ressources en termes de mémoire ou de puissance CPU, il n&#x27;y a rien de particulièrement dangereux que ce langage puisse faire. Cependant, nous pouvons décider quelle puissance nous voulons accorder.</p>
+<p>Et avec de minuscules ajustements, notre évaluateur peut opérer de façons différentes et merveilleuses. Nous pouvons ajouter une nouvelle syntaxe. Nous pouvons ajouter une nouvelle syntaxe pour ajouter de la nouvelle syntaxe (des macros) ! Nous pouvons changer l&#x27;ordre d&#x27;évaluation, nous pouvons ajouter une analyse de types statique, nous pouvons faire beaucoup de choses.</p>
+<p>Nous avons promis que vous apprendriez Scheme grâce à ce tutoriel. Si vous êtes arrivé à ce point, vous avez atteint bien plus : vous n&#x27;êtes plus juste un utilisateur de Scheme, mais un constructeur de Scheme. Le pouvoir est vôtre !</p>
+<h2 id="notes-de-bas-de-page">Notes de bas de page :</h2>
+<p>R5RS signifie « Revised(5) Report on the Algorithmic Language Scheme ». Ce n&#x27;est pas la seule édition de Scheme, mais elle est très petite, propre et minimale. Elle peut être trop petite, à certains égards : les implémentations de Scheme R5RS sont notoires pour être incomplètes.</p>
+<p>En général, les éditeurs des programmeurs Scheme/Lisp font le travail de gestion des parenthèses pour eux, et la plupart du code est lu par indentation plutôt que par le regroupement parenthétique. En d&#x27;autres termes, les programmeurs Lisp ne passent généralement pas beaucoup de temps à penser aux parenthèses.</p>
+<p>Cependant, comme la plupart des langages de programmation n&#x27;utilisent pas de syntaxe comme celle-ci, les programmeurs expérimentés trouvent parfois la syntaxe parenthétique de style Lisp intimidante. (En général, les étudiants totalement nouveaux en programmation ont plus de facilité à apprendre la syntaxe Lisp traditionnelle.)</p>
+<p>Nous avons constaté qu&#x27;en animant des ateliers d&#x27;initiation à la programmation, les étudiants qui apprennent la programmation pour la première fois ne trouvent pas la syntaxe Lisp intimidante une fois qu&#x27;ils commencent à programmer, mais les programmeurs expérimentés oui parce que la syntaxe Lisp paraît étrangère au premier abord.</p>
+<p>Il existe aussi letrec, qui permet aux liaisons de se référer récursivement entre elles (ou à elles-mêmes). Tant let* que letrec ont théoriquement un certain surcoût, mais un compilateur suffisamment avancé peut remarquer quand l&#x27;un ou l&#x27;autre est équivalent à let et peut optimiser en conséquence.</p>
+<p>Cette notation est directement liée à la conception des cellules cons, dont nous discuterons plus en détail dans Listes et « cons ».</p>
+<p>Les procédures qui testent la vérité / la fausseté sont appelées des prédicats en Scheme. C&#x27;est un peu déroutant étant donné la définition plus large des prédicats utilisée dans les langages naturels et les mathématiques où un prédicat est quelque chose qui démontre une relation.</p>
+<p>Les prédicats de Scheme ont traditionnellement un suffixe ? qui leur est attaché. Le suffixe ? se prononce conventionnellement « hein ? », et donc « string-huh? » (string-hein?). Dans certains autres Lisp, un suffixe -p est utilisé de la même façon que Scheme utilise ?.</p>
+<p>En Scheme standard, &lt;ALTERNATE&gt; n&#x27;est techniquement pas requis. Cependant, il existe une procédure séparée nommée when, fournie par défaut par de nombreux Schemes, qui a la forme :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-id">&lt;TEST&gt;</span>
+  <span class="tok-id">&lt;BODY&gt;</span> ...<span class="tok-par">)</span></code></pre>
+<p>En Racket, un if sans &lt;ALTERNATE&gt; (appelé un « if à une jambe ») n&#x27;est pas autorisé, et même en dehors de Racket, when est préféré dans une telle situation. C&#x27;est aussi parce que dans un langage de programmation purement fonctionnel, il n&#x27;y a pas de concept d&#x27;appel d&#x27;une procédure « pour son effet de bord » sans utiliser sa valeur de retour.</p>
+<p>Il faut admettre que c&#x27;est un endroit où la notation préfixe du Lisp est inférieure à un choix de notation infixe, puisqu&#x27;il existe une notation visuelle de taille inhérente à la notation entre chevrons de plus-grand-que / plus-petit-que. Certains Schemes supportent SRFI-105 : Curly infix expressions.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-num">8</span> <span class="tok-num">9</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-num">8</span> <span class="tok-num">9</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&gt;</span> <span class="tok-num">8</span> <span class="tok-num">8</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">&gt;=</span> <span class="tok-num">8</span> <span class="tok-num">8</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; #t</span></code></pre>
+<p>contre :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> {<span class="tok-num">8</span> <span class="tok-id">&gt;</span> <span class="tok-num">9</span>}
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> {<span class="tok-num">8</span> <span class="tok-id">&lt;</span> <span class="tok-num">9</span>}
+<span class="tok-com">; =&gt; #t</span>
+<span class="tok-id">REPL&gt;</span> {<span class="tok-num">8</span> <span class="tok-id">&gt;</span> <span class="tok-num">8</span>}
+<span class="tok-com">; =&gt; #f</span>
+<span class="tok-id">REPL&gt;</span> {<span class="tok-num">8</span> <span class="tok-id">&gt;=</span> <span class="tok-num">8</span>}
+<span class="tok-com">; =&gt; #t</span></code></pre>
+<p>Comme nous le verrons dans Sur l&#x27;extensibilité de Scheme (et des Lisp en général), Scheme nous permet d&#x27;implémenter de nouvelles formes de syntaxe. Une implémentation de Scheme n&#x27;a besoin que d&#x27;une seule forme primitive de syntaxe pour les conditionnels, puisque if peut être écrit comme une version simplifiée de cond.</p>
+<p>La note de bas de page la plus sous-estimée en informatique apparaît dans The Art of the Propagator de Gerald Jay Sussman et Alexey Radul, qui dit simplement :</p>
+<p>L&#x27;égalité est un sujet difficile</p>
+<p>Scheme a aussi un support intégré pour les vecteurs, qui sont comme des listes mais qui offrent l&#x27;avantage d&#x27;un accès en temps constant, mais qui sont moins utiles pour la programmation fonctionnelle puisqu&#x27;on ne peut pas facilement leur ajouter de nouveaux éléments en tête. Beaucoup de langages Scheme fournissent aussi d&#x27;autres types mutables.</p>
+<p>Le nom cons se réfère sensément à « construire » une paire, mais les noms car et cdr sont un détail entièrement historique de la première implémentation du Lisp, le premier se référant au « contenu du registre d&#x27;adresse » et le second au « contenu du registre de décrément ».</p>
+<p>Pour une histoire intéressante du Lisp, voir :</p>
+<ul>
+<li>History of Lisp par John McCarthy</li>
+<li>The Evolution of Lisp par Guy L. Steele et Richard P. Gabriel</li>
+<li>History of LISP par Paul McJones</li>
+</ul>
+<p>Comme car et cdr sont de tels « détails historiques », il est tentant d&#x27;essayer de les remplacer par de meilleurs noms. Si l&#x27;on utilise juste des listes, first et rest sont de très bons alias :</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">first</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; a</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">rest</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; (b c)</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-kw">first</span> <span class="tok-par">(</span><span class="tok-kw">rest</span> <span class="tok-qsym">&#x27;(</span><span class="tok-id">a</span> <span class="tok-id">b</span> <span class="tok-id">c</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+<span class="tok-com">; =&gt; b</span></code></pre>
+<p>Cependant, dans les cellules cons qui sont simplement des paires comme (cons &#x27;a &#x27;b), cela a moins de sens… rest renvoie un seul élément, plutôt qu&#x27;une séquence. Alors voilà, et les noms car et cdr vivent toujours.</p>
+<p>On pourrait dire beaucoup d&#x27;autre sur cons, « le magnifique » (ainsi que comment développer une intuition de la récursion), lisez The Little Schemer.</p>
+<p>Dans la procédure make-goldilocks, nous avons créé une procédure nommée interne. Bien qu&#x27;il n&#x27;y ait rien de techniquement faux à utiliser une expression lambda ici, la procédure implicitement renvoyée par (make-goldilocks 10 30) serait anonyme et il serait plus difficile de la déboguer.</p>
+<pre><code><span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">make-goldilocks</span> <span class="tok-num">10</span> <span class="tok-num">30</span><span class="tok-par">)</span> <span class="tok-com">;; using lambda</span>
+<span class="tok-com">; =&gt; #&lt;procedure 78d86f615b80 at &lt;unknown port&gt;:27:2 (n)&gt;</span>
+<span class="tok-id">REPL&gt;</span> <span class="tok-par">(</span><span class="tok-id">make-goldilocks</span> <span class="tok-num">10</span> <span class="tok-num">30</span><span class="tok-par">)</span> <span class="tok-com">;; using define</span>
+<span class="tok-com">; =&gt; #&lt;procedure goldilocks (n)&gt;</span></code></pre>
+<p>Notamment, cond permet plusieurs expressions dans ses sections &lt;THEN-BODY&gt; / &lt;ELSE-BODY&gt;, mais on peut penser que cond est écrit pour contenir begin.</p>
+<p>La disponibilité ambiante de set! crée des problèmes pour les programmes Scheme qui devraient être confinés. Le lecteur intéressé devrait observer l&#x27;approche alternative dans la variante W7 de Scheme tirée de A Security Kernel Based on the Lambda Calculus.</p>
+<p>Les programmeurs fonctionnels résolvent parfois cela avec une astuce intelligente appelée les monades. Les monades ne seront pas couvertes dans ce tutoriel, mais on peut les concevoir comme une forme intelligente et explicite de gestion du temps en faisant passer un faisceau d&#x27;état à travers un programme par ailleurs fonctionnel.</p>
+<p>Goblins adopte une approche alternative, comme discuté dans Turns are cheap transactions et Time-travel distributed debugging. En capturant la nature du changement au sein des tours, le programmeur gagne la capacité de traverser le temps. Avec des fonctionnalités de sécurité au niveau du langage, cela peut être rendu sûr.</p>
+<p>Comme l&#x27;arbre de syntaxe abstraite du Lisp est écrit dans les mêmes structures de données utilisées par ses utilisateurs pour programmer et est représenté visuellement dans sa syntaxe de surface dans ces mêmes structures, on l&#x27;appelle homoïconique. L&#x27;homoïconicité est l&#x27;une des caractéristiques les plus distinctives du Lisp.</p>
+<p>En fait, define-syntax-rule est lui-même du sucre syntaxique. Ce qui suit est équivalent :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define-syntax-rule</span> <span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-id">test</span> <span class="tok-id">body</span> ...<span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-id">test</span>
+      <span class="tok-par">(</span><span class="tok-kw">begin</span> <span class="tok-id">body</span> ...<span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span>
+
+<span class="tok-par">(</span><span class="tok-kw">define-syntax</span> <span class="tok-kw">when</span>
+  <span class="tok-par">(</span><span class="tok-kw">syntax-rules</span> <span class="tok-par">(</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-kw">when</span> <span class="tok-id">test</span> <span class="tok-id">body</span> ...<span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-kw">if</span> <span class="tok-id">test</span>
+         <span class="tok-par">(</span><span class="tok-kw">begin</span> <span class="tok-id">body</span> ...<span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>En effet, nous pouvons construire define-syntax-rule à partir de define-syntax et syntax-rules :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-kw">define-syntax</span> <span class="tok-kw">define-syntax-rule</span>
+  <span class="tok-par">(</span><span class="tok-kw">syntax-rules</span> <span class="tok-par">(</span><span class="tok-par">)</span>
+    <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-kw">define-syntax-rule</span> <span class="tok-par">(</span><span class="tok-id">id</span> <span class="tok-id">pattern</span> ...<span class="tok-par">)</span> <span class="tok-id">template</span><span class="tok-par">)</span>
+     <span class="tok-par">(</span><span class="tok-kw">define-syntax</span> <span class="tok-id">id</span>
+       <span class="tok-par">(</span><span class="tok-kw">syntax-rules</span> <span class="tok-par">(</span><span class="tok-par">)</span>
+         <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">id</span> <span class="tok-id">pattern</span> ...<span class="tok-par">)</span>
+          <span class="tok-id">template</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Il existe un zoo d&#x27;autres formes de syntaxe de transformation syntaxique disponibles dans la plupart des Schemes, et beaucoup d&#x27;entre elles varient selon les implémentations de Scheme, bien que define-syntax et syntax-rules fassent partie du standard Scheme.</p>
+<p>Un exercice amusant pour le lecteur : essayez d&#x27;implémenter une boucle for de style C !</p>
+<p>Voici la version C :</p>
+<pre><code><span class="tok-id">//</span> <span class="tok-id">C</span><span class="tok-qsym">&#x27;s</span> <span class="tok-id">version</span> <span class="tok-id">of</span> <span class="tok-id">for</span>:
+<span class="tok-id">//</span>   <span class="tok-id">for</span> <span class="tok-par">(</span> <span class="tok-id">init</span><span class="tok-com">; condition; increment ) {</span>
+<span class="tok-id">//</span>      <span class="tok-id">statement</span><span class="tok-par">(</span><span class="tok-id">s</span><span class="tok-par">)</span><span class="tok-com">;</span>
+<span class="tok-id">//</span>   }
+<span class="tok-id">for</span> <span class="tok-par">(</span><span class="tok-id">i</span> <span class="tok-id">=</span> <span class="tok-num">0</span><span class="tok-com">; i &lt; 10; i = i + 2) {</span>
+  <span class="tok-id">printf</span><span class="tok-par">(</span><span class="tok-str">&quot;i is: %d\n&quot;</span>, <span class="tok-id">i</span><span class="tok-par">)</span><span class="tok-com">;</span>
+}</code></pre>
+<p>Essayez de faire fonctionner ce qui suit :</p>
+<pre><code><span class="tok-par">(</span><span class="tok-id">for</span> <span class="tok-par">(</span><span class="tok-par">(</span><span class="tok-id">i</span> <span class="tok-num">0</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-id">&lt;</span> <span class="tok-id">i</span> <span class="tok-num">10</span><span class="tok-par">)</span> <span class="tok-par">(</span><span class="tok-id">+</span> <span class="tok-id">i</span> <span class="tok-num">2</span><span class="tok-par">)</span><span class="tok-par">)</span>
+  <span class="tok-par">(</span><span class="tok-kw">display</span> <span class="tok-par">(</span><span class="tok-kw">string-append</span> <span class="tok-str">&quot;i is: &quot;</span> <span class="tok-par">(</span><span class="tok-kw">number-&gt;string</span> <span class="tok-id">i</span><span class="tok-par">)</span> <span class="tok-str">&quot;\n&quot;</span><span class="tok-par">)</span><span class="tok-par">)</span><span class="tok-par">)</span></code></pre>
+<p>Cette idée d&#x27;implémenter un langage au-dessus d&#x27;un langage hôte similaire est appelée un « évaluateur métacirculaire ». Il est populaire parmi les chercheurs en informatique comme moyen d&#x27;explorer des variantes de conception de langages de programmation sans avoir à réinventer la roue.</p>
+<p>C&#x27;est un exemple sophistiqué à démontrer, avec un défi intéressant : Fibonacci, tel que nous l&#x27;avons implémenté, est auto-récursif ! Mais l&#x27;auto-récursion implique habituellement une fonctionnalité comme letrec, que nous n&#x27;avons pas fournie. Pour contourner cela, nous utilisons une astuce d&#x27;amorçage.</p>
+<p>C&#x27;est une sorte de version cheap de la technique d&#x27;amorçage du combinateur Y. (Non, pas la société qui lance des startups, mais maintenant vous pouvez comprendre comment cette organisation a obtenu son nom.) Le combinateur Y effectue la même astuce mais est plus général.</p>
+<p>Si un utilisateur invoque cette procédure avec le mauvais nombre d&#x27;arguments, cela provoquera une erreur, mais pas une particulièrement utile. Essayez de figure out comment lui en donner une meilleure. (Indice : si args et vals n&#x27;ont pas la même longueur, quelque chose ne va pas !)</p>
+<p>C&#x27;est ici que le choix est fait entre la portée lexicale et la portée dynamique. L&#x27;environnement qui est étendu n&#x27;est pas l&#x27;environnement de l&#x27;appelant, mais l&#x27;environnement de l&#x27;expression précédente dans laquelle cette lambda a été définie… c&#x27;est ainsi que nous obtenons la portée lexicale.</p>
+<p>Dans un sens, la « portée lexicale » est explicitement définie dans la définition écrite de la procédure, est sécurisée par capacités, et préserve la propriété « si vous ne l&#x27;avez pas, vous ne pouvez pas l&#x27;utiliser ». La « portée dynamique » est plutôt « la portée est définie par l&#x27;invocateur » (et le comportement de l&#x27;appelant peut changer entre les appels).</p>
+<p>Aha ! Maintenant nous pouvons comprendre ce que l&#x27;on entend par métacirculaire ! L&#x27;art ASCII suivant est un hommage à l&#x27;iconographie métacirculaire telle qu&#x27;elle apparaît dans SICP :</p>
+<pre><code>\&#x27;.
+ \ &#x27;.                      .<span class="tok-id">-****-.</span>
+  \  \                    <span class="tok-id">*</span>       <span class="tok-id">_*</span>
+  <span class="tok-id">_L__L_</span>           <span class="tok-id">_</span>     <span class="tok-id">*</span> <span class="tok-id">EVAL</span> .&#x27;  <span class="tok-id">*</span>
+  <span class="tok-id">//</span>~ ~           <span class="tok-id">/</span> <span class="tok-id">/</span>    <span class="tok-id">*.___.</span>&#x27;    <span class="tok-id">*</span>
+  <span class="tok-id">G</span>   <span class="tok-id">&gt;</span>           <span class="tok-id">//</span>     &#x27;.   <span class="tok-id">APPLY.</span>&#x27;
+  <span class="tok-id">/</span> \\\\<span class="tok-id">-------.</span>,<span class="tok-id">//</span>        <span class="tok-id">*.____.*</span>
+ <span class="tok-id">/</span> &#x27; \\\<span class="tok-id">______</span> |<span class="tok-com">;3</span>
+|   \ \\      \<span class="tok-id">//</span></code></pre>
+<p>C&#x27;est clair en regardant les deux dernières clauses de match (procédures et applications) et comment elles coopèrent. Eval appelle apply, qui appelle eval, qui appelle apply, qui appelle eval, jusqu&#x27;à ce qu&#x27;un « point fixe » soit atteint (notre calcul produit une réponse).</p>
+<p>Notamment, la puissance de quote a fait en sorte que nous avons pu écrire un interpréteur sans avoir besoin d&#x27;analyser une syntaxe textuelle : tout ce dont nous avons besoin est de citer nos structures de données ! En effet, la plupart des manuels sur la conception de langages de programmation se concentrent excessivement sur l&#x27;analyse syntaxique textuelle.</p>
+<p>Bien sûr, si nous voulions en faire un langage de programmation utile, nous voudrions pouvoir lire des programmes depuis des fichiers source sur disque. read vient en standard avec Scheme (et vraiment presque tout Lisp), donc en général ce travail a déjà été fait pour nous.</p>
+<p>Vous êtes arrivé non seulement à la section finale, mais à la note de bas de page finale ! À ce stade, nous devons supposer que vous avez une vraie passion pour apprendre ce genre de choses, donc nous allons vous fournir encore plus de ressources :</p>
+<ul>
+<li>Pour plus d&#x27;informations sur le fonctionnement des évaluateurs, comme celui que nous avons écrit ci-dessus, ainsi que leur histoire, voyez l&#x27;incroyable présentation de William Byrd : The Most Beautiful Program Ever Written.</li>
+<li>Structure and Interpretation of Computer Programs (aussi connu sous le nom de SICP ou « le livre du magicien ») contient des versions développées de presque tout ce que nous avons couvert ici, ainsi que comment construire une boucle événementielle, de simples solveurs de contraintes, des évaluateurs comme celui-ci, et plus encore.</li>
+<li>The Little Schemer est un livre amusant écrit dans un style conversationnel. Il contient de nombreuses leçons utiles et une qualité ludique, proche de l&#x27;énigme, avec de délicieuses illustrations tout au long. Il existe aussi de nombreux livres de suite dans la série qui explorent des sujets plus avancés.</li>
+<li>Software Design for Flexibility reprend de nombreuses idées du SICP et les développe davantage. À bien des égards, on peut le considérer comme la véritable suite du SICP.</li>
+<li>Sans compter que le simple fait d&#x27;utiliser Scheme ou d&#x27;autres Lisp est aussi un excellent moyen d&#x27;en apprendre davantage sur eux. Contribuer à Spritely ou à Guix sont deux excellentes façons de mettre ces compétences en pratique !</li>
+</ul>
+<p>Bonne route !</p>
+<p>Auteur : Christine Lemmer-Webber et l&#x27;Institut Spritely</p>
+<p>Créé :</p>
+<p>Dernière modification : 2025-04-25 ven. 18:14</p>
+</body>
+</html>

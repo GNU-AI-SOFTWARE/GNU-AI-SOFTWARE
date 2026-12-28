@@ -1,24 +1,24 @@
-;;; train-hf.scm — port Lisp (Scheme R7RS) de train-hf.sh :
-;;; entraîne un modèle GNU AI (.nn) sur PLUSIEURS sources HuggingFace,
-;;; puis le charge sur /llm1.
+;;; train-hf.scm — Lisp port (Scheme R7RS) of train-hf.sh :
+;;; train a GNU AI model (.nn) on SEVERAL HuggingFace sources,
+;;; then load it on /llm1.
 ;;;
 ;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;; SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 ;;;
-;;;   1. code Python      : hf://datasets/iamtarun/python_code_instructions_18k_alpaca
-;;;   2. général anglais  : hf://datasets/llamafactory/tiny-supervised-dataset
-;;;   3. français         : hf://datasets/kloodia/alpaca_french
+;;;   1. Python code      : hf://datasets/iamtarun/python_code_instructions_18k_alpaca
+;;;   2. general English  : hf://datasets/llamafactory/tiny-supervised-dataset
+;;;   3. french           : hf://datasets/kloodia/alpaca_french
 ;;;
-;;; Chaque source est téléchargée en NDJSON (source_url/content/checksum),
-;;; ingérée dans /db (table training_data, dédupliquée par SHA-256), puis
-;;; un seul modèle est entraîné sur l'ensemble fusionné.
+;;; Each source is downloaded as NDJSON (source_url/content/checksum),
+;;; ingested into /db (table training_data, deduplicated by SHA-256), then
+;;; a single model is trained on the merged set.
 ;;;
-;;; Usage (hôte avec PostgreSQL GNU AI disponible) :
+;;; Usage (host with PostgreSQL GNU AI available) :
 ;;;   guile train-hf.scm                     # 3 sources, 100 epochs
 ;;;   WORK=/tmp/w EPOCHS=300 MODEL_OUT=/tmp/m.nn guile train-hf.scm
 ;;;
-;;; Reprend scripts/train-from-hf.sh (download-python / download /
-;;; download-fr / ingest / train / load) — voir son en-tête pour le détail.
+;;; Reuses scripts/train-from-hf.sh (download-python / download /
+;;; download-fr / ingest / train / load) — see its header for details.
 ;;; ---------------------------------------------------------------------
 
 (use-modules (ice-9 format)
@@ -40,12 +40,12 @@
 
 (define (say . args) (apply format #t args) (newline))
 
-;; run-step — appelle train-from-hf.sh ; rend #t si la commande réussit.
+;; run-step — calls train-from-hf.sh ; returns #t if the command succeeds.
 (define (run-step . args)
   (let ((rc (apply system* "sh" train-from-hf args)))
     (zero? rc)))
 
-;; count-lines — nombre de lignes d'un fichier (0 s'il n'existe pas).
+;; count-lines — number of lines in a file (0 if it does not exist).
 (define (count-lines file)
   (if (file-exists? file)
       (call-with-input-file file
@@ -54,7 +54,7 @@
             (if (eof-object? (read-line p)) n (loop (+ n 1))))))
       0))
 
-;; download-if-missing — télécharge une source NDJSON si absente.
+;; download-if-missing — download an NDJSON source if missing.
 (define (download-if-missing file . step-args)
   (cond ((and (file-exists? file) (positive? (stat:size (stat file))))
          (say "  déjà présent: ~a" file))
@@ -69,7 +69,7 @@
   (unless (file-exists? work) (mkdir work))
   (say "répertoire de travail : ~a" work)
 
-  ;; --- 1. Trois sources HuggingFace différentes --------------------------
+  ;; --- 1. Three different HuggingFace sources -----------------------------
   (say "[1/4] source python  : iamtarun/python_code_instructions_18k_alpaca")
   (download-if-missing (string-append work "/python.ndjson")
                        "download-python" (string-append work "/python.ndjson")
@@ -82,7 +82,7 @@
   (download-if-missing (string-append work "/french.ndjson")
                        "download-fr" (string-append work "/french.ndjson"))
 
-  ;; --- 2. Fusion + ingestion dans /db ------------------------------------
+  ;; --- 2. Merge + ingestion into /db --------------------------------------
   (let* ((all (string-append work "/all.ndjson"))
          (files (filter file-exists?
                         (list (string-append work "/python.ndjson")
