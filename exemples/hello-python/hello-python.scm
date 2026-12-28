@@ -38,7 +38,8 @@
 (use-modules (gnuai)                    ; our little client, see gnuai.scm
              (ice-9 format)
              (ice-9 rdelim)
-             (rnrs bytevectors))
+             (rnrs bytevectors)
+             (srfi srfi-1))
 
 ;; ---------------------------------------------------------------------
 ;; Command line: everything after "--" is ours.  The first argument
@@ -48,8 +49,17 @@
 ;; trained model file (.nn).
 ;; ---------------------------------------------------------------------
 (define args (cdr (member "--" (command-line))))
-(define target (if (pair? args) (car args) "/orchestrate"))
-(define model  (if (pair? (cdr args)) (cadr args) #f))
+;; The model file, if any, is the argument ending in ".nn".
+(define model (find (lambda (a) (string-suffix? ".nn" a)) args))
+;; The target is the WHOLE command line after "--" (minus the model):
+;; the verification binary may need its own options, e.g.
+;;   -- /path/orchestrator-translator --instances dir:/tmp/w --storage mem
+;; gnuai-open runs it as a pipe when the string contains a space.
+(define target
+  (let ((cmd (string-join
+              (filter (lambda (a) (not (and model (string=? a model)))) args)
+              " ")))
+    (if (string-null? cmd) "/orchestrate" cmd)))
 
 ;; The prompt we want GNU AI to answer, and the shape of the run.
 (define prompt "ecris un hello world en python")

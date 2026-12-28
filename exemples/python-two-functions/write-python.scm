@@ -34,7 +34,8 @@
 (use-modules (gnuai)                    ; client module from hello-python/
              (ice-9 format)
              (ice-9 rdelim)
-             (rnrs bytevectors))
+             (rnrs bytevectors)
+             (srfi srfi-1))
 
 ;; ---------------------------------------------------------------------
 ;; Command line, after "--":
@@ -44,10 +45,21 @@
 ;; ---------------------------------------------------------------------
 (define args (cdr (member "--" (command-line))))
 (define (arg flag) (and (member flag args) #t))
-(define positional (filter (lambda (a) (not (string-prefix? "--" a))) args))
-(define target (if (pair? positional) (car positional) "/orchestrate"))
-(define model  (if (pair? (cdr positional)) (cadr positional) #f))
 (define do-train (arg "--train"))
+;; The model file, if any, is the argument ending in ".nn".
+(define model (find (lambda (a) (string-suffix? ".nn" a)) args))
+;; The target is the WHOLE command line after "--", minus the script's
+;; own --train flag and the model file: the verification binary may
+;; need its own options (--instances dir:/tmp/w --storage mem ...),
+;; and gnuai-open runs it as a pipe when it contains a space.
+(define target
+  (let ((cmd (string-join
+              (filter (lambda (a)
+                        (not (or (string=? a "--train")
+                                 (and model (string=? a model)))))
+                      args)
+              " ")))
+    (if (string-null? cmd) "/orchestrate" cmd)))
 
 (define here (dirname (car (command-line))))
 (define train-from-hf (string-append here "/../hello-python/train-hf.sh"))
@@ -143,8 +155,37 @@
 
       ;; 4. read the answer
       (let ((res (gnuai 'result)))
+        ;; json-ref — extract "key": value from a JSON line, skipping
+        ;; whitespace after the colon (gnuai-json-ref does not).
+        (define (json-ref line key)
+          (let* ((pat (string-append "\"" key "\""))
+                 (i (string-contains line pat)))
+            (if (not i)
+                #f
+                (let ((rest (substring line (+ i (string-length pat)))))
+                  (let ((j (string-index rest #\:)))
+                    (if (not j)
+                        #f
+                        (let ((v (string-trim-both (substring rest (+ j 1)))))
+                          (let ((k (string-index v (lambda (c) (memq c '(#\space #\, #\}))))))
+                            (if k (substring v 0 k) v)))))))))
         (cond ((string-contains res "\"state\": \"done\"")
-               (format #t "[4] run result: ~a~%" res))
+               (format #t "[4] run result: ~a~%" res)
+               ;; 5. extract the prompt's output and save it to a file
+               (let* ((raw (json-ref res "output"))
+                      (out (and raw
+                                (let ((s (string-trim-both raw)))
+                                  (if (and (> (string-length s) 1)
+                                           (char=? (string-ref s 0) #\")
+                                           (char=? (string-ref s (- (string-length s) 1)) #\"))
+                                      (substring s 1 (- (string-length s) 1))
+                                      s)))))
+                 (format #t "[5] prompt output: ~a~%" (or out "(empty)"))
+                 (when out
+                   (let ((f (string-append here "/sortie-prompt.py")))
+                     (call-with-output-file f
+                       (lambda (p) (display out p) (newline p)))
+                     (format #t "[5] saved to: ~a~%" f)))))
               (else
                (format #t "[4] run not done or invalid: ~a~%" res)))))
     (gnuai-close)))
