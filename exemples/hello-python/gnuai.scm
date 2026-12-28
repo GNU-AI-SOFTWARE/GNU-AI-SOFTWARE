@@ -94,10 +94,22 @@
     (display line *gnuai-port*)
     (newline *gnuai-port*)
     (force-output *gnuai-port*)         ; push the line NOW
-    (let ((resp (read-line *gnuai-port*)))
-      (if (eof-object? resp)
-          "{\"invalid\": \"eof\"}"
-          resp))))
+    (if (not *gnuai-node-mode*)
+        ;; pipe transport: read-line blocks until the answer arrives
+        (let ((resp (read-line *gnuai-port*)))
+          (if (eof-object? resp)
+              "{\"invalid\": \"eof\"}"
+              resp))
+        ;; mounted node (Hurd): a read on the node returns EOF while the
+        ;; translator has not produced its answer yet — it does NOT
+        ;; block.  So: rewind to the start of the node and poll until a
+        ;; JSON line shows up (bounded: 400 tries * 25 ms = 10 s max).
+        (let loop ((tries 0))
+          (seek *gnuai-port* 0 SEEK_SET)
+          (let ((resp (read-line *gnuai-port*)))
+            (cond ((not (eof-object? resp)) resp)
+                  ((>= tries 400) "{\"invalid\": \"eof\"}")
+                  (else (usleep 25000) (loop (+ tries 1)))))))))
 
 ;; ---------------------------------------------------------------------
 ;; gnuai-json-ref — small helper to fish one "key": out of a JSON line

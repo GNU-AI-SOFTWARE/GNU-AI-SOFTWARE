@@ -46,7 +46,8 @@
              (ice-9 popen)
              (ice-9 string-fun)
              (rnrs bytevectors)
-             (rnrs io ports))
+             (rnrs io ports)
+             (srfi srfi-1))
 
 ;; ---------------------------------------------------------------------
 ;; Sources and targets
@@ -64,12 +65,43 @@
 (define model-out     (string-append work "/model-h2o.nn"))
 (define db-conninfo   (or (getenv "DB_CONNINFO")
                            "dbname=gnuai host=127.0.0.1 user=gnuai password=gnuai"))
-(define trainer       (string-append here "/../../../inference-translator/scripts/train-from-db.py"))
+;; first-existing-file — first candidate path that exists, or #f.
+(define (first-existing-file cands)
+  (let loop ((cs cands))
+    (cond ((null? cs) #f)
+          ((file-exists? (car cs)) (car cs))
+          (else (loop (cdr cs))))))
+
+;; The trainer script lives in the inference-translator repo.  Its path
+;; depends on where exemples/ was deployed: inside the GNU-AI checkout
+;; it is ../../../inference-translator, but a standalone copy of
+;; exemples/ (e.g. /root/exemples on the Hurd VM) needs another guess.
+;; TRAINER env var wins, then the candidates below, then the in-tree
+;; default (so the error message stays meaningful).
+(define trainer
+  (or (getenv "TRAINER")
+      (first-existing-file
+       (list (string-append here "/../../../inference-translator/scripts/train-from-db.py")
+             (string-append here "/../../inference-translator/scripts/train-from-db.py")
+             "/root/inference-translator/scripts/train-from-db.py"
+             "/usr/local/share/gnu-ai/inference-translator/scripts/train-from-db.py"))
+      (string-append here "/../../../inference-translator/scripts/train-from-db.py")))
 
 (define args (cdr (member "--" (command-line))))
 (define (arg flag) (and (member flag args) #t))
-(define positional (filter (lambda (a) (not (string-prefix? "--" a))) args))
-(define target (if (pair? positional) (car positional) "/orchestrate"))
+;; The model file, if any, is the argument ending in ".nn".
+(define model (find (lambda (a) (string-suffix? ".nn" a)) args))
+;; The target is the WHOLE command line after "--" (minus the script's
+;; own --train flag and the model): the verification binary may need its
+;; own options (--instances dir:/tmp/w --storage mem ...).
+(define target
+  (let ((cmd (string-join
+              (filter (lambda (a)
+                        (not (or (string=? a "--train")
+                                 (and model (string=? a model)))))
+                      args)
+              " ")))
+    (if (string-null? cmd) "/orchestrate" cmd)))
 
 ;; ---------------------------------------------------------------------
 ;; ACT I.1 — the dedicated H2O -> H2 knowledge set (pure Scheme data).
@@ -123,9 +155,9 @@
                      (let ((n (string-ref v (+ k 1))))
                        (loop (+ k 2)
                              (cons (case n
-                                     ((#\" #\") n)
-                                     ((#\\ #\\) #\\)
-                                     ((#\/ #\/) #\/)
+                                     ((#\") n)
+                                     ((#\\) #\\)
+                                     ((#\/) #\/)
                                      ((#\n #\newline) #\newline)
                                      ((#\t #\tab) #\tab)
                                      ((#\r #\return) #\return)
@@ -247,10 +279,14 @@
       (lambda ()
         (system* "psql" db-conninfo "-tA" "-c"
                  "select row_to_json(t) from training_data t order by id desc limit 50000")))
-    (format #t "[train] ~a epochs -> ~a~%" epochs model-out)
-    (system* "python3" trainer "--cache" cache
-             "--topology" "10,20,5" "--epochs" (number->string epochs)
-             "--out" model-out)))
+    (format #t "[train] ~a epochs -> ~a (trainer: ~a)~%" epochs model-out trainer)
+    (let ((rc (system* "python3" trainer "--cache" cache
+                        "--topology" "10,20,5" "--epochs" (number->string epochs)
+                        "--out" model-out)))
+      (format #t "[train] trainer rc=~a~%" rc)
+      (unless (file-exists? model-out)
+        (format #t "[train] ERROR: ~a was NOT created — check that the trainer exists and runs~%"
+                model-out)))))
 
 ;; ---------------------------------------------------------------------
 ;; ACT III — inference: ask GNU AI for the H2O -> H2 conversion.
@@ -278,6 +314,23 @@
                         total)))
                  (iota n)))))))
 
+;; ---------------------------------------------------------------------
+;; http-get — portable download: curl when available, wget otherwise
+;; (the Hurd CI image ships wget but not curl).
+;; ---------------------------------------------------------------------
+(define (http-get url dest)
+  (if (which "curl")
+      (system* "curl" "-sL" "--max-time" "120" "-o" dest url)
+      (system* "wget" "-q" "--timeout=120" "-O" dest url)))
+
+;; which — is TOOL on the PATH? (tiny helper, avoids a find-files call)
+(define (which tool)
+  (let ((path (or (getenv "PATH") "/usr/bin:/bin")))
+    (let loop ((dirs (string-split path #\:)))
+      (and (pair? dirs)
+           (let ((cand (string-append (car dirs) "/" tool)))
+             (if (access? cand X_OK) cand (loop (cdr dirs))))))))
+
 (define (main)
   (system* "mkdir" "-p" work)
 
@@ -286,7 +339,7 @@
       (format #t "[data] ChemQuests already downloaded: ~a~%" chemquests-raw)
       (begin
         (format #t "[data] downloading ~a~%" chemquests-url)
-        (system* "curl" "-sL" "--max-time" "120" "-o" chemquests-raw chemquests-url)))
+        (http-get chemquests-url chemquests-raw)))
   (let ((n (chemquests->ndjson)))
     (format #t "[data] ~a chemistry QA pairs from HuggingFace ChemQuests~%" n))
   (let ((n (h2o->ndjson)))
