@@ -27,6 +27,7 @@ SCRIPTS="$HERE/../../scripts"
 TRAIN_FROM_HF="$SCRIPTS/train-from-hf.sh"
 
 WORK="${WORK:-$(mktemp -d)}"
+mkdir -p "$WORK"
 MODEL_OUT="${MODEL_OUT:-$HERE/model-hello-python.nn}"
 EPOCHS="${EPOCHS:-100}"
 SAMPLE="${SAMPLE:-3000}"
@@ -37,14 +38,21 @@ say() { printf '%s\n' "$*"; }
 say "répertoire de travail : $WORK"
 
 # --- 1. Trois sources HuggingFace différentes -------------------------------
+# (reprise : un fichier déjà présent dans $WORK n'est pas retéléchargé)
 say "[1/4] source python  : iamtarun/python_code_instructions_18k_alpaca"
-sh "$TRAIN_FROM_HF" download-python "$WORK/python.ndjson" "$SAMPLE" || say "  (source python ignorée)"
+[ -s "$WORK/python.ndjson" ] \
+    && say "  déjà présent: $WORK/python.ndjson" \
+    || sh "$TRAIN_FROM_HF" download-python "$WORK/python.ndjson" "$SAMPLE" || say "  (source python ignorée)"
 
 say "[2/4] source général  : llamafactory/tiny-supervised-dataset"
-sh "$TRAIN_FROM_HF" download llamafactory/tiny-supervised-dataset train.json "$WORK/general.ndjson" || say "  (source générale ignorée)"
+[ -s "$WORK/general.ndjson" ] \
+    && say "  déjà présent: $WORK/general.ndjson" \
+    || sh "$TRAIN_FROM_HF" download llamafactory/tiny-supervised-dataset train.json "$WORK/general.ndjson" || say "  (source générale ignorée)"
 
 say "[3/4] source français : kloodia/alpaca_french"
-sh "$TRAIN_FROM_HF" download-fr "$WORK/french.ndjson" || say "  (source française ignorée)"
+[ -s "$WORK/french.ndjson" ] \
+    && say "  déjà présent: $WORK/french.ndjson" \
+    || sh "$TRAIN_FROM_HF" download-fr "$WORK/french.ndjson" || say "  (source française ignorée)"
 
 # --- 2. Fusion + ingestion dans /db ------------------------------------------
 cat "$WORK"/*.ndjson > "$WORK/all.ndjson" 2>/dev/null

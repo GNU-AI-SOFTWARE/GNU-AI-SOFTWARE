@@ -32,7 +32,10 @@ set -u
 HF_DATASET=${HF_DATASET:-llamafactory/tiny-supervised-dataset}
 HF_FILE=${HF_FILE:-train.json}
 DB_CONNINFO=${DB_CONNINFO:-dbname=gnuai host=127.0.0.1 user=gnuai password=gnuai}
-TRAINER=/root/GNU-AI/inference-translator/scripts/train-from-db.py
+# Trainer shipped in the sibling inference-translator repo of the org
+# (overridable via the environment, e.g. on the Hurd VM).
+HERE_SCRIPT=$(cd "$(dirname "$0")" && pwd)
+TRAINER=${TRAINER:-"$HERE_SCRIPT/../../inference-translator/scripts/train-from-db.py"}
 
 say() { printf '%s\n' "$*"; }
 ok()  { say "  ✅ $*"; }
@@ -99,7 +102,7 @@ SQL
 }
 
 cmd_train() {
-    epochs=100; out=/root/GNU-AI/model-hf.nn
+    epochs=100; out=${MODEL_OUT:-/tmp/model-hf.nn}
     while [ $# -gt 0 ]; do
         case "$1" in
             --epochs) epochs=$2; shift 2 ;;
@@ -108,8 +111,16 @@ cmd_train() {
         esac
     done
     say "Training ($epochs epochs)..."
-    python3 "$TRAINER" --db "$DB_CONNINFO" \
+    # The trainer reads the most recent records first: export them to a
+    # cache so freshly ingested rows (hf://...) are actually trained on.
+    cache=/tmp/training-cache-$$.ndjson
+    PGPASSWORD=$(echo "$DB_CONNINFO" | sed -n 's/.*password=\([^ ]*\).*/\1/p') \
+        psql "$DB_CONNINFO" -tA -c \
+        "select row_to_json(t) from training_data t order by id desc limit 50000" \
+        > "$cache" 2>/dev/null
+    python3 "$TRAINER" --cache "$cache" \
         --topology 10,20,5 --epochs "$epochs" --out "$out" 2>&1 | tail -5
+    rm -f "$cache"
     [ -f "$out" ] && ok "model: $out ($(wc -c < "$out") bytes)" || ko "no model produced"
 }
 
