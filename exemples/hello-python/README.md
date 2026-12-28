@@ -41,7 +41,7 @@ JSON préfixés par `#:`, mêmes bornes, mêmes réponses JSON :
 
 ```scheme
 (status)
-(spec #:name "r7rs")
+(spec #:name "lisp")
 (run #:instances 1 #:topologies ("10,20,5") #:input (0.5 0.3)
      #:aggregate mean)
 ```

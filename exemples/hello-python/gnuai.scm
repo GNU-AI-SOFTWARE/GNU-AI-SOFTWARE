@@ -12,7 +12,7 @@
 ;;;
 ;;;    (gnuai-open "/orchestrate")     ; or the verification binary
 ;;;    (gnuai 'status)                => "{\"run_id\": 0, ...}"
-;;;    (gnuai '(spec "r7rs"))           => "{\"command\": \"spec\", ...}"
+;;;    (gnuai '(spec "lisp"))           => "{\"command\": \"spec\", ...}"
 ;;;    (gnuai '(run #:instances 1 #:topologies ("2,4,1")
 ;;;                 #:input (0.5 0.3) #:aggregate 'mean))
 ;;;    (gnuai 'result)

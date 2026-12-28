@@ -11,4 +11,4 @@ SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
   protocole nœud/S-expression, client `gnuai.scm`, commandes `status`/`run`/`result`/`spec`/`agents`,
   entraînement HuggingFace → PostgreSQL → `.nn`, tests sur la VM Hurd, dépannage.
 - Exemples exécutables : `exemples/hello-python/`, `exemples/python-two-functions/`, `exemples/h2o-hydrogen/`.
-- Standard R7RS embarqué : `docs/standards/r7rs/` (interrogeable via `(spec "r7rs")`).
+- Standard R7RS embarqué : `docs/standards/r7rs/` (interrogeable via `(spec "lisp")`).

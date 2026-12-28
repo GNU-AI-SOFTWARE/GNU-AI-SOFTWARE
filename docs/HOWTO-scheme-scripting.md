@@ -55,7 +55,7 @@ S-expression ; sinon c'est du JSON classique.
 
 ```scheme
 (status)                                  ; état de la flotte
-(spec "r7rs")                             ; spec R7RS embarquée (SRFI, libs, docs.scheme.org)
+(spec "lisp")                             ; spec R7RS embarquée (SRFI, libs, docs.scheme.org)
 (agents)                                  ; registre des 72 agents
 (run #:instances 1 #:topologies ("10,20,5")
      #:input (0.0 0.17 0.0 ...)           ; vecteur d'entrée (prompt vectorisé)
@@ -172,6 +172,6 @@ deux runs. `write-python.scm` écrit le code Python demandé dans
 
 ## 9. Références
 
-- R7RS embarqué : `docs/standards/r7rs/` (r7rs.pdf + `scheme-features.json`, 75 SRFI) — interrogeable via `(spec "r7rs")`.
+- R7RS embarqué : `docs/standards/r7rs/` (r7rs.pdf + `scheme-features.json`, 75 SRFI) — interrogeable via `(spec "lisp")`.
 - Exemples : `exemples/hello-python/`, `exemples/python-two-functions/`, `exemples/h2o-hydrogen/`.
 - Suite de régression Scheme du protocole : `tests/test_scheme.sh` dans `orchestrator-translator` et `data-base-translator`.
