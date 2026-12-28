@@ -43,6 +43,9 @@ fi
 
 # gate 2: green tests on a scratch copy with the patch applied
 SCRATCH=$(mktemp -d /tmp/merge-scratch-XXXXXX)
+# check log inside the private scratch dir (not a fixed world-readable
+# /tmp path); removed with $SCRATCH on exit
+CHECK_LOG="$SCRATCH/merge-check.log"
 trap 'rm -rf "$SCRATCH"' EXIT
 cp -r "$REPODIR"/. "$SCRATCH"/
 if ! (cd "$SCRATCH" && git apply --check "$PATCH" 2>/dev/null); then
@@ -50,10 +53,10 @@ if ! (cd "$SCRATCH" && git apply --check "$PATCH" 2>/dev/null); then
     exit 4
 fi
 (cd "$SCRATCH" && git apply "$PATCH") || { say "patch apply failed"; exit 1; }
-if (cd "$SCRATCH" && sh -c "$CHECK_CMD") >/tmp/merge-check.log 2>&1; then
+if (cd "$SCRATCH" && sh -c "$CHECK_CMD") >"$CHECK_LOG" 2>&1; then
     say "tests green on scratch copy"
 else
-    say "REFUSED: tests red after patch (see /tmp/merge-check.log)"
+    say "REFUSED: tests red after patch (see $CHECK_LOG)"
     exit 4
 fi
 

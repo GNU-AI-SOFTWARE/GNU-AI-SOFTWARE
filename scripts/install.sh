@@ -10,6 +10,11 @@
 # Environment :
 #   N_LLM     number of /llm nodes (default 4)
 #   SRC       sources root (default /root/GNU-AI)
+#   GNUAI_DB_PASS       DB password (env; never pass it on a command
+#                       line — argv is world-readable in /proc)
+#   GNUAI_DB_PASS_FILE  0600 file holding the DB password; created with
+#                       a strong random value on first run if neither
+#                       is set (default /root/.gnuai-db-pass)
 
 set -u
 
@@ -17,7 +22,27 @@ N_LLM=${N_LLM:-4}
 SRC=${SRC:-/root/GNU-AI}
 DB_NAME=gnuai
 DB_USER=gnuai
-DB_PASS=gnuai
+
+# --- DB password: env var or 0600 file, else generate a strong random
+# one; never hardcoded, never on a command line -----------------------
+DB_PASS_FILE=${GNUAI_DB_PASS_FILE:-/root/.gnuai-db-pass}
+if [ -n "${GNUAI_DB_PASS:-}" ]; then
+    DB_PASS=$GNUAI_DB_PASS
+elif [ -f "$DB_PASS_FILE" ]; then
+    DB_PASS=$(cat "$DB_PASS_FILE")
+else
+    umask 077
+    DB_PASS=$(openssl rand -hex 24 2>/dev/null || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    printf '%s\n' "$DB_PASS" > "$DB_PASS_FILE"
+    chmod 600 "$DB_PASS_FILE"
+fi
+[ -n "$DB_PASS" ] || { echo "install: could not obtain a DB password" >&2; exit 1; }
+
+# --- private scratch dir for temp files (SQL with the password hash,
+# build/settrans logs): mktemp 0700, removed on exit ------------------
+WORK=$(mktemp -d /tmp/gnuai-install.XXXXXX) || exit 1
+trap 'rm -rf "$WORK"' EXIT
+chmod 700 "$WORK"
 
 say() { printf '%s\n' "$*"; }
 ok()  { say "  ✅ $*"; }
@@ -91,21 +116,24 @@ if [ -n "$PGVER" ]; then
     pg_ctlcluster "$PGVER" main start 2>/dev/null || service postgresql start 2>/dev/null || true
     sleep 3
 
-    # pg_hba.conf en trust pour localhost (TCP + socket)
+    # pg_hba.conf: scram-sha-256 on every TCP (host) line, trust ONLY
+    # on the local maintenance socket (local lines).  Never trust on
+    # TCP — that would let any local process connect as any user.
     HBA="/etc/postgresql/$PGVER/main/pg_hba.conf"
     if [ -f "$HBA" ]; then
         cp "$HBA" "$HBA.bak"
-        # All methods → trust (dev/test only !)
-        sed -i -e 's/scram-sha-256/trust/g' -e 's/md5/trust/g' \
-               -e 's/peer/trust/g' -e 's/ident/trust/g' "$HBA"
+        sed -i -e '/^host[[:space:]]/ s/\(scram-sha-256\|md5\|trust\|ident\|peer\)[[:space:]]*$/scram-sha-256/' \
+               -e '/^local[[:space:]]/ s/\(scram-sha-256\|md5\|trust\|ident\|peer\)[[:space:]]*$/trust/' \
+               "$HBA"
         pg_ctlcluster "$PGVER" main reload 2>/dev/null || pg_ctlcluster "$PGVER" main restart 2>/dev/null || true
         sleep 1
     fi
 
     # --- Create DB + user via an SQL file (avoids quoting issues) ---
     # On Hurd, the postgres user has /sbin/nologin → need su -s /bin/sh
-    # and cd /tmp because getcwd() fails from /root
-    PGSQL=/tmp/gnuai-pg-setup.sql
+    # and cd /tmp because getcwd() fails from /root.  The SQL contains
+    # the password: keep it in the private mktemp dir, mode 0600.
+    PGSQL="$WORK/gnuai-pg-setup.sql"
     cat > "$PGSQL" <<SQLEOF
 CREATE DATABASE $DB_NAME;
 DO \$do\$
@@ -135,16 +163,11 @@ SQLEOF
         ko "socket local: db $DB_NAME KO"
     fi
 
-    # 2. TCP 127.0.0.1
+    # 2. TCP 127.0.0.1 (scram-sha-256; trust is only on the local socket)
     if PGPASSWORD=$DB_PASS psql -h 127.0.0.1 -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1; then
-        ok "TCP 127.0.0.1: $DB_USER@$DB_NAME OK"
+        ok "TCP 127.0.0.1: $DB_USER@$DB_NAME OK (scram-sha-256)"
     else
-        ko "TCP 127.0.0.1 échoue — re-force trust:"
-        sed -i 's/scram-sha-256/trust/g; s/md5/trust/g' "$HBA" 2>/dev/null
-        pg_ctlcluster "$PGVER" main reload 2>/dev/null || pg_ctlcluster "$PGVER" main restart 2>/dev/null
-        sleep 2
-        PGPASSWORD=$DB_PASS psql -h 127.0.0.1 -U $DB_USER -d $DB_NAME -c "SELECT 1;" >/dev/null 2>&1 \
-            && ok "TCP OK après re-fix" || ko "TCP toujours KO — vérifier $HBA"
+        ko "TCP 127.0.0.1 échoue — vérifier $HBA (scram-sha-256 attendu, PAS trust)"
     fi
 else
     ko "PostgreSQL non installé"
@@ -175,18 +198,18 @@ build_repo() {
 
     # configure
     if [ -f configure ]; then
-        ./configure >/tmp/configure-$name.log 2>&1 || {
-            ko "$name: configure a échoué (voir /tmp/configure-$name.log)"
-            tail -10 /tmp/configure-$name.log
+        ./configure >"$WORK/configure-$name.log" 2>&1 || {
+            ko "$name: configure a échoué (voir $WORK/configure-$name.log)"
+            tail -10 "$WORK/configure-$name.log"
             return 1
         }
     fi
 
     # make
     if [ -f Makefile ]; then
-        make -j2 >/tmp/make-$name.log 2>&1 && ok "$name compilé" || {
-            ko "$name: make a échoué (voir /tmp/make-$name.log)"
-            tail -10 /tmp/make-$name.log
+        make -j2 >"$WORK/make-$name.log" 2>&1 && ok "$name compilé" || {
+            ko "$name: make a échoué (voir $WORK/make-$name.log)"
+            tail -10 "$WORK/make-$name.log"
             return 1
         }
     else
@@ -207,7 +230,10 @@ build_repo agent-translator
 # ---------------------------------------------------------------------
 say "[4/6] montage..."
 
-CONNINFO="dbname=$DB_NAME host=127.0.0.1 user=$DB_USER password=$DB_PASS"
+# No password in the conninfo: it would land in the translator's argv
+# (world-readable in /proc).  The password goes through the PGPASSWORD
+# env var of the settrans child instead.
+CONNINFO="dbname=$DB_NAME host=127.0.0.1 user=$DB_USER"
 DB_BIN="$SRC/data-base-translator/src/db-translator"
 ORCH_BIN="$SRC/orchestrator-translator/src/orchestrator-translator"
 NEURON_BIN="$SRC/neuron-translator/src/sigmoid-neuron-translator"
@@ -226,15 +252,17 @@ mount_node() {
         rm -f "$path" 2>/dev/null || true
     fi
     touch "$path" 2>/dev/null || { ko "$path: impossible de créer le nœud"; return 1; }
-    if settrans -a "$path" "$bin" "$@" 2>/tmp/settrans-$(basename "$path").log; then
+    if settrans -a "$path" "$bin" "$@" 2>"$WORK/settrans-$(basename "$path").log"; then
         ok "$path monté"
     else
-        ko "$path: settrans a échoué (voir /tmp/settrans-$(basename "$path").log)"
+        ko "$path: settrans a échoué (voir $WORK/settrans-$(basename "$path").log)"
         return 1
     fi
 }
 
-mount_node /db "$DB_BIN" --conninfo "$CONNINFO"
+# PGPASSWORD is inherited by the translator started by settrans; the
+# password never appears in any argv.
+PGPASSWORD="$DB_PASS" mount_node /db "$DB_BIN" --conninfo "$CONNINFO"
 # The orchestrator mounts the /llm<N> itself (scalable, phase 4.3) :
 # pass it --instances node:/llm --neuron <bin> and --min-instances N_LLM
 mount_node /orchestrate "$ORCH_BIN" --storage "db:/db" --instances "node:/llm" --neuron "$NEURON_BIN" --min-instances "$N_LLM"
@@ -250,10 +278,10 @@ mount_node /web "$HTTPFS_BIN" "http://127.0.0.1:18080/"
 say "[5/6] API HTTP..."
 if [ -x "$API_BIN" ]; then
     pkill -f gnuai-api 2>/dev/null; sleep 1
-    setsid nohup "$API_BIN" --port 18080 --orchestrate /orchestrate --db /db >/tmp/gnuai-api.log 2>&1 &
+    setsid nohup "$API_BIN" --port 18080 --orchestrate /orchestrate --db /db >"$WORK/gnuai-api.log" 2>&1 &
     sleep 2
     if command -v curl >/dev/null 2>&1; then
-        curl -s --max-time 3 http://127.0.0.1:18080/health 2>/dev/null | grep -q 'ok\|status' && ok "API :18080/health" || ko "API down (voir /tmp/gnuai-api.log)"
+        curl -s --max-time 3 http://127.0.0.1:18080/health 2>/dev/null | grep -q 'ok\|status' && ok "API :18080/health" || ko "API down (voir $WORK/gnuai-api.log)"
     elif command -v wget >/dev/null 2>&1; then
         wget -q -O- --timeout=3 http://127.0.0.1:18080/health 2>/dev/null | grep -q 'ok\|status' && ok "API :18080/health" || ko "API down"
     else

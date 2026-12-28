@@ -36,7 +36,9 @@ T1=$(date +%s.%N)
 echo "phase 1 : $(echo "$T1 - $T0" | bc)s pour $N utilisateurs"
 
 echo "== phase 2 : $M écritures /db concurrentes dans la VM Hurd"
-VMSSH="ssh -i $HOME/.ssh/hurd_vm_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 -p 2222 root@127.0.0.1"
+# Host key pinned per VM (accept-new on first connect, refused on
+# change) - never StrictHostKeyChecking=no + /dev/null (MITM).
+VMSSH="ssh -i $HOME/.ssh/hurd_vm_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=${HURD_VM_KNOWN_HOSTS:-$HOME/.ssh/hurd_vm_known_hosts} -o ConnectTimeout=15 -p 2222 root@127.0.0.1"
 vm_put() {
   i=$1
   printf "/db put loadtest-util-%02d contenu-charge-%02d\n/quit\n" "$i" "$i" \

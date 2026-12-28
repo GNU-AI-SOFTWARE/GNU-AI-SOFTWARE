@@ -56,6 +56,14 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 INGEST="$SCRIPT_DIR/../../inference-translator/scripts/ingest-release.py"
 [ -f "$INGEST" ] || INGEST=$(dirname "$SCRIPT_DIR")/inference-translator/scripts/ingest-release.py
 
+# Private scratch dir (0700) for the ingest/check logs instead of fixed
+# world-readable /tmp paths; removed on exit.
+WORK=$(mktemp -d /tmp/gnuai-canary.XXXXXX) || exit 1
+trap 'rm -rf "$WORK"' EXIT
+chmod 700 "$WORK"
+INGEST_LOG="$WORK/canary-ingest.log"
+CHECK_LOG="$WORK/canary-check.log"
+
 
 sq() {  # SQL-quote a string literal
     printf '%s' "$1" | sed "s/'/''/g"
@@ -67,7 +75,7 @@ record() {  # record <status>
 }
 
 # 1. verified ingestion first (checksum + signature)
-ING=$(python3 "$INGEST" --dir "$DIR" --repo "$REPO" ${VERSION:+--version "$VERSION"} --db "$DB" 2>/tmp/canary-ingest.log)
+ING=$(python3 "$INGEST" --dir "$DIR" --repo "$REPO" ${VERSION:+--version "$VERSION"} --db "$DB" 2>"$INGEST_LOG")
 IRC=$?
 RELVER=$(echo "$ING" | sed -n 's/.*"version": "\([^"]*\)".*/\1/p')
 [ -n "$RELVER" ] || RELVER=${VERSION:-unknown}
@@ -99,21 +107,21 @@ say "unpacked into $STAGE"
 # 3. node test suite in the canary tree: 0 crash required
 CRASH=0
 say "check: $CHECK_CMD"
-( cd "$STAGE" && sh -c "$CHECK_CMD" ) >/tmp/canary-check.log 2>&1
+( cd "$STAGE" && sh -c "$CHECK_CMD" ) >"$CHECK_LOG" 2>&1
 CRC=$?
-grep -qiE 'segmentation fault|core dumped|SIGSEGV' /tmp/canary-check.log && CRASH=1
+grep -qiE 'segmentation fault|core dumped|SIGSEGV' "$CHECK_LOG" && CRASH=1
 [ $CRC -ne 0 ] && CRASH=1
 if [ -f "$STAGE/tests/fuzz.sh" ]; then
     say "fuzz: tests/fuzz.sh"
-    ( cd "$STAGE/tests" && sh fuzz.sh ) >>/tmp/canary-check.log 2>&1 || CRASH=1
-    grep -qiE 'segmentation fault|core dumped|SIGSEGV' /tmp/canary-check.log && CRASH=1
+    ( cd "$STAGE/tests" && sh fuzz.sh ) >>"$CHECK_LOG" 2>&1 || CRASH=1
+    grep -qiE 'segmentation fault|core dumped|SIGSEGV' "$CHECK_LOG" && CRASH=1
 fi
 if [ -f "$STAGE/tests/test_security.sh" ]; then
     say "security: tests/test_security.sh"
-    ( cd "$STAGE/tests" && sh test_security.sh ) >>/tmp/canary-check.log 2>&1 || CRASH=1
+    ( cd "$STAGE/tests" && sh test_security.sh ) >>"$CHECK_LOG" 2>&1 || CRASH=1
 fi
 if [ $CRASH -ne 0 ]; then
-    say "canary REJECTED: check failed or crash (see /tmp/canary-check.log)"
+    say "canary REJECTED: check failed or crash (see $CHECK_LOG)"
     record 'canary-failed:check'
     echo "{\"repo\": \"$REPO\", \"version\": \"$RELVER\", \"verdict\": \"rejected\", \"reason\": \"check\"}"
     exit 4

@@ -4,7 +4,10 @@
 
 Usage:
   MISTRAL_API_KEY=sk-... python3 push-lechat-agents.py
-  # or read key from env / ~/.vibe
+
+The key is read ONLY from the MISTRAL_API_KEY environment variable.
+(Reading other processes' /proc/<pid>/environ would leak the key to
+any code that can scan /proc, so that fallback was removed.)
 
 Le Chat agents API: POST https://api.mistral.ai/v1/agents
   body: {"name": ..., "description": ..., "instructions": ..., "model": ...}
@@ -18,18 +21,8 @@ SOURCES = [
 ]
 
 def get_key():
-    key = os.environ.get("MISTRAL_API_KEY", "")
-    if key:
-        return key
-    # Try to read from vibe's env
-    for pid_dir in glob.glob("/proc/[0-9]*"):
-        try:
-            env = open(pid_dir + "/environ", "rb").read().decode(errors="replace")
-            for line in env.split("\0"):
-                if line.startswith("MISTRAL_API_KEY="):
-                    return line.split("=", 1)[1]
-        except: pass
-    return None
+    # Environment variable only — never scan /proc/*/environ for it.
+    return os.environ.get("MISTRAL_API_KEY", "") or None
 
 def collect_agents():
     agents = []
@@ -71,7 +64,7 @@ def push_agent(key, agent):
 def main():
     key = get_key()
     if not key:
-        print("ERROR: MISTRAL_API_KEY not set and not found in process env", file=sys.stderr)
+        print("ERROR: MISTRAL_API_KEY not set in the environment", file=sys.stderr)
         print("Set it: export MISTRAL_API_KEY=sk-...", file=sys.stderr)
         sys.exit(1)
     agents = collect_agents()

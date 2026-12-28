@@ -49,13 +49,19 @@ record() {  # record <status>
 RELVER=${VERSION:-}
 T0=$(date +%s)
 
+# private scratch dir for the per-node canary log (not a fixed
+# world-readable /tmp path)
+WORK=$(mktemp -d /tmp/gnuai-fleet.XXXXXX) || exit 1
+trap 'rm -rf "$WORK"' EXIT
+chmod 700 "$WORK"
+
 DONE=0; TOTAL=0
 for node in $NODES; do
     TOTAL=$((TOTAL + 1))
     [ -d "$node" ] || { say "node $node missing"; record "fleet:$node:missing"; exit 4; }
     say "node $node: canary deploy"
     if ! sh "$DEPLOY" --repo "$REPO" ${VERSION:+--version "$VERSION"} \
-            --dir "$DIR" --node "$node" --db "$DB" >/tmp/fleet-canary.log 2>&1; then
+            --dir "$DIR" --node "$node" --db "$DB" >"$WORK/fleet-canary-$TOTAL.log" 2>&1; then
         say "node $node: canary REJECTED, rollout stopped"
         record "fleet:$node:canary-failed"
         echo "{\"repo\": \"$REPO\", \"version\": \"$RELVER\", \"verdict\": \"fleet-stopped\", \"node\": \"$node\", \"done\": $DONE, \"total\": $TOTAL}"

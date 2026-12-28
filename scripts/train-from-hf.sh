@@ -31,7 +31,11 @@ set -u
 
 HF_DATASET=${HF_DATASET:-llamafactory/tiny-supervised-dataset}
 HF_FILE=${HF_FILE:-train.json}
-DB_CONNINFO=${DB_CONNINFO:-dbname=gnuai host=127.0.0.1 user=gnuai password=gnuai}
+# Required from the environment (never a default carrying a password,
+# and never passed on a command line).  The password= part, if any,
+# is moved into the PGPASSWORD env var below and stripped from the
+# conninfo handed to psql, so it never lands in any argv.
+DB_CONNINFO=${DB_CONNINFO:-}
 # Trainer shipped in the sibling inference-translator repo of the org
 # (overridable via the environment, e.g. on the Hurd VM).
 HERE_SCRIPT=$(cd "$(dirname "$0")" && pwd)
@@ -40,6 +44,28 @@ TRAINER=${TRAINER:-"$HERE_SCRIPT/../../inference-translator/scripts/train-from-d
 say() { printf '%s\n' "$*"; }
 ok()  { say "  ✅ $*"; }
 ko()  { say "  ❌ $*"; }
+
+# Split DB_CONNINFO into a password-free conninfo (safe for argv) and
+# PGPASSWORD (env).  Refuse to run without a conninfo.
+setup_db() {
+    [ -n "$DB_CONNINFO" ] || {
+        ko "DB_CONNINFO is not set (export DB_CONNINFO='dbname=... host=... user=... [password=...]')"
+        exit 1
+    }
+    export PGPASSWORD=$(printf '%s\n' "$DB_CONNINFO" | sed -n 's/.*\(^\|[[:space:]]\)password=\([^ ]*\).*/\2/p')
+    DB_CONNINFO=$(printf '%s\n' "$DB_CONNINFO" | sed 's/\(^\|[[:space:]]\)password=[^ ]*//g')
+}
+
+# private scratch file, mode 0600, cleaned up on exit
+TMPFILES=""
+cleanup() { for f in $TMPFILES; do rm -f "$f"; done; }
+trap cleanup EXIT
+mkpriv() {  # mkpriv <prefix> -> path of a 0600 mktemp file
+    f=$(mktemp "/tmp/$1.XXXXXX") || exit 1
+    chmod 600 "$f"
+    TMPFILES="$TMPFILES $f"
+    printf '%s' "$f"
+}
 
 cmd_download() {
     ds=$1; file=$2; out=$3
@@ -76,8 +102,10 @@ PYEOF
 
 cmd_ingest() {
     ndjson=$1
+    setup_db
+    TSV=$(mkpriv training-tsv)
     say "Converting NDJSON to TSV..."
-    python3 - "$ndjson" /tmp/training.tsv << 'PYEOF'
+    python3 - "$ndjson" "$TSV" << 'PYEOF'
 import json, sys
 def esc(s):
     return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
@@ -92,10 +120,12 @@ with open(sys.argv[1]) as f, open(sys.argv[2], 'w') as o:
 print(f'{n} records', file=sys.stderr)
 PYEOF
     say "Ingesting into PostgreSQL..."
-    PGPASSWORD=$(echo "$DB_CONNINFO" | sed -n 's/.*password=\([^ ]*\).*/\1/p') \
-        psql "$DB_CONNINFO" << 'SQL'
+    # COPY reads the TSV server-side; tell the server where it lives via
+    # a session variable-free path: the file is in the private scratch
+    # dir, so embed its path in the SQL on stdin (not in argv).
+    psql "$DB_CONNINFO" <<SQL
 DELETE FROM training_data WHERE source_url LIKE 'hf://datasets/%';
-COPY training_data (source_url, content, checksum) FROM '/tmp/training.tsv' WITH (FORMAT text);
+COPY training_data (source_url, content, checksum) FROM '$TSV' WITH (FORMAT text);
 SELECT COUNT(*) AS total FROM training_data;
 SQL
     ok "ingested"
@@ -110,17 +140,17 @@ cmd_train() {
             *) shift ;;
         esac
     done
+    setup_db
     say "Training ($epochs epochs)..."
     # The trainer reads the most recent records first: export them to a
-    # cache so freshly ingested rows (hf://...) are actually trained on.
-    cache=/tmp/training-cache-$$.ndjson
-    PGPASSWORD=$(echo "$DB_CONNINFO" | sed -n 's/.*password=\([^ ]*\).*/\1/p') \
-        psql "$DB_CONNINFO" -tA -c \
+    # private 0600 cache (mktemp, not a fixed /tmp name) so freshly
+    # ingested rows (hf://...) are actually trained on.
+    cache=$(mkpriv training-cache.ndjson)
+    psql "$DB_CONNINFO" -tA -c \
         "select row_to_json(t) from training_data t order by id desc limit 50000" \
         > "$cache" 2>/dev/null
     python3 "$TRAINER" --cache "$cache" \
         --topology 10,20,5 --epochs "$epochs" --out "$out" 2>&1 | tail -5
-    rm -f "$cache"
     [ -f "$out" ] && ok "model: $out ($(wc -c < "$out") bytes)" || ko "no model produced"
 }
 

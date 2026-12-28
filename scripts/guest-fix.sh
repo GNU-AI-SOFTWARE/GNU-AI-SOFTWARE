@@ -12,6 +12,16 @@
 set -u
 SRC=${SRC:-/root/GNU-AI}
 
+# DB password: env var or the 0600 file written by install.sh/pg-setup.sh
+# (default /root/.gnuai-db-pass) — never hardcoded, never in argv.
+DB_PASS_FILE=${GNUAI_DB_PASS_FILE:-/root/.gnuai-db-pass}
+DB_PASS=${GNUAI_DB_PASS:-$(cat "$DB_PASS_FILE" 2>/dev/null || true)}
+[ -n "$DB_PASS" ] || { echo "guest-fix: no DB password (set GNUAI_DB_PASS or $DB_PASS_FILE)" >&2; exit 1; }
+# private scratch for the settrans error log
+WORK=$(mktemp -d /tmp/gnuai-guestfix.XXXXXX) || exit 1
+trap 'rm -rf "$WORK"' EXIT
+chmod 700 "$WORK"
+
 say() { printf '%s\n' "$*"; }
 ok() { say "  ✅ $*"; }
 ko() { say "  ❌ $*"; }
@@ -27,25 +37,33 @@ pg_isready 2>/dev/null | grep -q accepting && ok "PG tourne (socket local)" || {
     sleep 2
 }
 
-# Create user/db via socket (peer auth as postgres)
-su - postgres -c "psql -c \"DO \\\$\\\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='gnuai') THEN CREATE ROLE gnuai LOGIN PASSWORD 'gnuai' SUPERUSER; END IF; END \\\$\\\$;\"" 2>/dev/null
+# Create user/db via the local socket (trust on the maintenance socket
+# only).  The password goes on psql's stdin, never in argv.
+PW_SQL=$(printf '%s' "$DB_PASS" | sed "s/'/''/g")
+su - postgres -c "psql" 2>/dev/null <<SQL
+DO \$do\$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='gnuai') THEN
+        CREATE ROLE gnuai LOGIN PASSWORD '$PW_SQL' SUPERUSER;
+    ELSE
+        ALTER ROLE gnuai WITH PASSWORD '$PW_SQL' SUPERUSER;
+    END IF;
+END
+\$do\$;
+SQL
 su - postgres -c "psql -c \"SELECT 1 FROM pg_database WHERE datname='gnuai'\"" | grep -q 1 || su - postgres -c "createdb gnuai" 2>/dev/null
 su - postgres -c "psql -c \"GRANT ALL ON DATABASE gnuai TO gnuai;\"" 2>/dev/null
 su - postgres -c "psql -d gnuai -c 'GRANT ALL ON SCHEMA public TO gnuai;'" 2>/dev/null
 
-# Tester connexion socket (peer)
-su - postgres -c "psql -d gnuai -c 'SELECT 1;'" >/dev/null 2>&1 && ok "db gnuai accessible (peer)" || ko "db gnuai inaccessible"
+# Tester connexion socket (local maintenance socket = trust)
+su - postgres -c "psql -d gnuai -c 'SELECT 1;'" >/dev/null 2>&1 && ok "db gnuai accessible (socket local)" || ko "db gnuai inaccessible"
 
-# Tester connexion TCP
-PGPASSWORD=gnuai psql -h 127.0.0.1 -U gnuai -d gnuai -c "SELECT 1;" >/dev/null 2>&1 && ok "connexion TCP gnuai@gnuai OK" || {
+# Tester connexion TCP (scram-sha-256; never downgrade pg_hba to trust)
+PGPASSWORD=$DB_PASS psql -h 127.0.0.1 -U gnuai -d gnuai -c "SELECT 1;" >/dev/null 2>&1 && ok "connexion TCP gnuai@gnuai OK (scram-sha-256)" || {
     ko "connexion TCP échoue — pg_hba.conf:"
     HBA=$(find /etc/postgresql -name pg_hba.conf | head -1)
     grep -v "^#" "$HBA" | grep -v "^$" | head -5
-    # Force trust on all host lines
-    sed -i -e 's/scram-sha-256/trust/g' -e 's/md5/trust/g' "$HBA"
-    pg_ctlcluster $(ls /etc/postgresql/ | head -1) main reload 2>/dev/null
-    sleep 1
-    PGPASSWORD=gnuai psql -h 127.0.0.1 -U gnuai -d gnuai -c "SELECT 1;" >/dev/null 2>&1 && ok "TCP OK après fix pg_hba" || ko "TCP toujours KO"
+    ko "TCP KO — ne PAS passer pg_hba en trust: vérifier que les lignes 'host' sont en scram-sha-256 et le mot de passe de $DB_PASS_FILE"
 }
 
 # --- 2. Binaires Hurd ----------------------------------------------------
@@ -76,19 +94,22 @@ mount_node() {
     # Create the node if it does not exist
     [ -e "$path" ] || touch "$path"
 
-    # Try the mount with stderr visible
-    if settrans -a "$path" "$bin" "$@" 2>/tmp/settrans-err.log; then
+    # Try the mount with stderr visible (private scratch file)
+    if settrans -a "$path" "$bin" "$@" 2>"$WORK/settrans-err.log"; then
         ok "$path monté"
     else
         ko "$path: settrans a échoué:"
-        cat /tmp/settrans-err.log | head -3
+        cat "$WORK/settrans-err.log" | head -3
     fi
 }
 
-CONNINFO="dbname=gnuai host=127.0.0.1 user=gnuai password=gnuai"
+# No password in the conninfo argv: it would be world-readable in
+# /proc/<pid>/cmdline of the translator.  PGPASSWORD is inherited by
+# the settrans child instead.
+CONNINFO="dbname=gnuai host=127.0.0.1 user=gnuai"
 
 # Mount /db with the local socket too
-mount_node /db "$SRC/data-base-translator/src/db-translator" --conninfo "dbname=gnuai host=127.0.0.1 user=gnuai password=gnuai"
+PGPASSWORD="$DB_PASS" mount_node /db "$SRC/data-base-translator/src/db-translator" --conninfo "$CONNINFO"
 mount_node /orchestrate "$SRC/orchestrator-translator/src/orchestrator-translator"
 
 N_LLM=${N_LLM:-4}
