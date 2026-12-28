@@ -1,0 +1,57 @@
+{
+ "name": "common-lisp",
+ "language": "common-lisp",
+ "version": "ansi-1994",
+ "docs": "https://www.lispworks.com/documentation/HyperSpec/Front/",
+ "standard": {
+  "name": "ansi-cl",
+  "title": "ANSI Common Lisp — INCITS 226-1994 (X3.226-1994)",
+  "url": "https://www.lispworks.com/documentation/HyperSpec/Front/",
+  "packages": [
+   "COMMON-LISP (CL)",
+   "COMMON-LISP-USER (CL-USER)",
+   "KEYWORD"
+  ],
+  "features": [
+   "CLOS (classes, fonctions generiques, methodes, MOP)",
+   "systeme de conditions et restarts",
+   "macros (defmacro, quasiquote, macros de lecture)",
+   "paquetages et double espace de noms fonction/valeur",
+   "portee dynamique (special) et lexicale",
+   "valeurs multiples (values, multiple-value-bind)",
+   "boucle LOOP, FORMAT",
+   "nombres rationnels/complexes/flottants, caracteres Unicode",
+   "tableaux ajustables, sequences, tables de hachage",
+   "reader/printer S-expression, compile vers code natif",
+   "environnement et introspection (describe, apropos, environment)"
+  ]
+ },
+ "clhs": {
+  "url": "https://www.lispworks.com/documentation/HyperSpec/Front/",
+  "chapters": [
+   "1 Introduction", "2 Syntax", "3 Evaluation and Compilation",
+   "4 Types and Classes", "5 Data and Control Flow", "6 Iteration",
+   "7 Objects", "8 Structures", "9 Conditions", "10 Symbols",
+   "11 Packages", "12 Numbers", "13 Characters", "14 Conses",
+   "15 Arrays", "16 Strings", "17 Sequences", "18 Hash Tables",
+   "19 Filenames", "20 Files", "21 Streams", "22 Printer",
+   "23 Reader", "24 System Construction", "25 Environment",
+   "26 Common Lisp Object System (CLOS)"
+  ]
+ },
+ "libraries": {
+  "note": "Common Lisp n'a pas de bibliotheques standard integrées comme R7RS ; l'ecosysteme passe par Quicklisp/ASDF (ex: alexandria, bordeaux-threads, usocket, dexador)",
+  "url": "https://www.quicklisp.org/"
+ },
+ "books": [
+  {"title": "Common Lisp the Language, 2nd Edition (Steele) — reference du langage pre-ANSI, base de la norme", "url": "https://www.cs.cmu.edu/Groups/AI/html/cltl/cltl2.html"},
+  {"title": "Practical Common Lisp (Seibel) — tutoriel moderne", "url": "https://gigamonkeys.com/book/"},
+  {"title": "On Lisp (Graham) — macros avancees", "url": "http://www.paulgraham.com/onlisp.html"},
+  {"title": "Let Over Lambda (Hoyte) — macros, continuations, CLOS avance", "url": "https://letoverlambda.com/"},
+  {"title": "ANSI Common Lisp HyperSpec 7.0 — forme hypertexte officielle de la norme", "url": "https://www.lispworks.com/documentation/HyperSpec/Front/"}
+ ],
+ "implementations": [
+  "SBCL", "Clozure CL (CCL)", "Allegro CL", "LispWorks", "CLISP", "ECL", "ABCL (JVM)", "Clasp"
+ ],
+ "source": "https://www.lispworks.com/documentation/HyperSpec/Front/ + https://www.cs.cmu.edu/Groups/AI/html/cltl/cltl2.html"
+}

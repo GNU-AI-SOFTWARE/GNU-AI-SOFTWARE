@@ -11,7 +11,7 @@ SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
   node/S-expression protocol, `gnuai.scm` client, `status`/`run`/`result`/`spec`/`agents` commands,
   HuggingFace → PostgreSQL → `.nn` training, tests on the Hurd VM, troubleshooting.
 - Runnable examples: `examples/hello-python/`, `examples/python-two-functions/`, `examples/h2o-hydrogen/`.
-- Embedded R7RS standard: `docs/standards/r7rs/` (queryable via `(spec "lisp")`).
+- Embedded ANSI Common Lisp standard: `docs/standards/common-lisp/` (queryable via `(spec "common-lisp")`).
 
 ## Repository layout
 

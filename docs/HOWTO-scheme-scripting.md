@@ -55,7 +55,7 @@ S-expression ; otherwise it is plain JSON.
 
 ```scheme
 (status)                                  ; fleet state
-(spec "lisp")                             ; embedded R7RS spec (SRFI, libs, docs.scheme.org)
+(spec "common-lisp")                      ; embedded ANSI CL spec (CLHS, packages, CLOS)
 (agents)                                  ; registry of the 72 agents
 (run #:instances 1 #:topologies ("10,20,5")
      #:input (0.0 0.17 0.0 ...)           ; input vector (vectorized prompt)
@@ -172,6 +172,6 @@ two runs. `write-python.scm` writes the requested Python code into
 
 ## 9. References
 
-- Embedded R7RS: `docs/standards/r7rs/` (r7rs.pdf + `scheme-features.json`, 75 SRFI) — queryable via `(spec "lisp")`.
+- Embedded ANSI Common Lisp: `docs/standards/common-lisp/` (`ansi-cl.json` + `common-lisp-features.json`, HyperSpec/CLHS) — queryable via `(spec "common-lisp")`.
 - Examples: `examples/hello-python/`, `examples/python-two-functions/`, `examples/h2o-hydrogen/`.
 - Scheme regression suite for the protocol: `tests/test_scheme.sh` in `orchestrator-translator` and `data-base-translator`.
