@@ -11,7 +11,7 @@
 ;;;
 ;;;    ACT I — TRAINING.  GNU AI is trained from several HuggingFace
 ;;;    datasets (Python code, general English, French), exactly like
-;;;    exemples/hello-python/train-hf.sh does in shell — but here the
+;;;    examples/hello-python/train-hf.sh does in shell — but here the
 ;;;    whole orchestration is written in Scheme: for-each over the
 ;;;    source list, system* to call the download/ingest/train steps,
 ;;;    and a condition (file-exists? model) to skip training when a

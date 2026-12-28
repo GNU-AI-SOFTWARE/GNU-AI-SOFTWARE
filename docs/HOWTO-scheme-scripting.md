@@ -84,7 +84,7 @@ Two transports:
 
 ## 5. Complete example — conditional Python hello world
 
-`exemples/hello-python/hello-python.scm` (Delannoy-style comments) :
+`examples/hello-python/hello-python.scm` (Delannoy-style comments) :
 
 ```sh
 # On the Hurd VM (mounted node) :
@@ -103,7 +103,7 @@ The script chains: `(gnuai 'status)` → `cond` (training branch if no
 
 ### 6.1 HuggingFace data → PostgreSQL
 
-`exemples/h2o-hydrogen/train-h2o.scm` shows the complete pipeline :
+`examples/h2o-hydrogen/train-h2o.scm` shows the complete pipeline :
 
 1. **Download** the HF data (curl, or wget as fallback) :
    `https://huggingface.co/datasets/Bocklitz-Lab/ChemQuests/resolve/main/qa.jsonl`
@@ -126,7 +126,7 @@ Environment variables: `WORK` (working directory, default `/tmp/h2o-work`),
 
 ### 6.2 Several HuggingFace sources
 
-`exemples/hello-python/train-hf.sh` chains several HF sources with
+`examples/hello-python/train-hf.sh` chains several HF sources with
 resume on rate-limit (429) ; `train-hf.scm` does the vectorization in Scheme.
 
 ### 6.3 The `.nn` model
@@ -138,7 +138,7 @@ Pass it to the script: `hello-python.scm -- /orchestrate model.nn`.
 
 ```sh
 # host: build the translators for Hurd (pre-generated configure, no
-# autoconf in the guest), copy exemples/ + sources :
+# autoconf in the guest), copy examples/ + sources :
 scp -P 2222 hurd-src.tar.gz root@127.0.0.1:/root/
 
 # guest: build + mount the node with dummy instances
@@ -150,9 +150,9 @@ settrans -a /orchestrate /root/orchestrator-translator/src/orchestrator-translat
     --instances dir:/root/orc-scm --storage mem
 
 # run the examples
-cd /root/exemples/hello-python           && guile --no-auto-compile -L . hello-python.scm -- /orchestrate
-cd /root/exemples/python-two-functions     && guile --no-auto-compile -L . write-python.scm -- /orchestrate
-cd /root/exemples/h2o-hydrogen             && guile --no-auto-compile -L ../hello-python train-h2o.scm -- /orchestrate
+cd /root/examples/hello-python           && guile --no-auto-compile -L . hello-python.scm -- /orchestrate
+cd /root/examples/python-two-functions     && guile --no-auto-compile -L . write-python.scm -- /orchestrate
+cd /root/examples/h2o-hydrogen             && guile --no-auto-compile -L ../hello-python train-h2o.scm -- /orchestrate
 ```
 
 Each run consumes the content of `llm1.out` (mock): reset it between
@@ -173,5 +173,5 @@ two runs. `write-python.scm` writes the requested Python code into
 ## 9. References
 
 - Embedded R7RS: `docs/standards/r7rs/` (r7rs.pdf + `scheme-features.json`, 75 SRFI) — queryable via `(spec "lisp")`.
-- Examples: `exemples/hello-python/`, `exemples/python-two-functions/`, `exemples/h2o-hydrogen/`.
+- Examples: `examples/hello-python/`, `examples/python-two-functions/`, `examples/h2o-hydrogen/`.
 - Scheme regression suite for the protocol: `tests/test_scheme.sh` in `orchestrator-translator` and `data-base-translator`.

@@ -10,7 +10,7 @@ SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 - **[HOWTO — Scripting GNU AI in Scheme and training the model](docs/HOWTO-scheme-scripting.md)**
   node/S-expression protocol, `gnuai.scm` client, `status`/`run`/`result`/`spec`/`agents` commands,
   HuggingFace → PostgreSQL → `.nn` training, tests on the Hurd VM, troubleshooting.
-- Runnable examples: `exemples/hello-python/`, `exemples/python-two-functions/`, `exemples/h2o-hydrogen/`.
+- Runnable examples: `examples/hello-python/`, `examples/python-two-functions/`, `examples/h2o-hydrogen/`.
 - Embedded R7RS standard: `docs/standards/r7rs/` (queryable via `(spec "lisp")`).
 
 ## Repository layout
@@ -19,18 +19,19 @@ SPDX-FileCopyrightText: 2026 Claire Marie Coralie Énée <claire@gnu-ai.org>
 GNU-AI-SOFTWARE/
 ├── .opencode/agents/     OpenCode agent prompts (kernel-team, offensive-team,
 │                         pqc-team, verification-team, scheme-teacher, ...)
+│                         (path fixed: the OpenCode/Vibe tooling reads it here)
 ├── .opencore/            OpenCore mirrors of the agents + reviews, tests,
 │                         loadtest reports
-├── agents-registry.json  Registry of the 72 GNU AI agents (machine-readable)
-├── lechat-agents.json    Same 30 personas in Le Chat API format
+├── agents/               Agent registries: agents-registry.json (72 agents),
+│                         lechat-agents.json (30 Le Chat personas)
 ├── docs/                 Guides: HOWTO, VM, benchmarks, roadmap, standards/
+├── examples/             Runnable Scheme/Python examples against /orchestrate
 ├── scripts/              Install, deploy, HuggingFace ingest, training,
 │                         release and SBOM tooling
-├── exemples/             Runnable Scheme/Python examples against /orchestrate
 ├── src/                  Small C utilities (debuglog)
 ├── deploy/               Deployment configs (mirrors, prometheus)
 ├── benchmarks/           Load-test harness and results
-├── model-hf-*.nn         Trained model snapshots
+├── models/               Trained model snapshots (model-hf-*.nn)
 ├── LICENSE               GPL-3.0-or-later
 └── VERSION               Current release version
 ```

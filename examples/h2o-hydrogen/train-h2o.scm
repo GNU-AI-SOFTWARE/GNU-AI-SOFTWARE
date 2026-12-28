@@ -73,9 +73,9 @@
           (else (loop (cdr cs))))))
 
 ;; The trainer script lives in the inference-translator repo.  Its path
-;; depends on where exemples/ was deployed: inside the GNU-AI checkout
+;; depends on where examples/ was deployed: inside the GNU-AI checkout
 ;; it is ../../../inference-translator, but a standalone copy of
-;; exemples/ (e.g. /root/exemples on the Hurd VM) needs another guess.
+;; examples/ (e.g. /root/exemples on the Hurd VM) needs another guess.
 ;; TRAINER env var wins, then the candidates below, then the in-tree
 ;; default (so the error message stays meaningful).
 (define trainer
