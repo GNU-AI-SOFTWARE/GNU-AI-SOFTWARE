@@ -147,7 +147,12 @@ def note(branche: str, titre: str, contenu: str, workspace: Path | None = None) 
     dossier = workspace / branche
     dossier.mkdir(parents=True, exist_ok=True)
     horodatage = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
-    nom_fichier = f"{horodatage}_{titre.lower().replace(' ', '_')}.md"
+    # Strict slug for the file name ([a-z0-9-] only): a title containing
+    # '/', '..' or any other special char must not escape the branch dir.
+    slug = re.sub(r"[^a-z0-9-]+", "-", titre.lower()).strip("-")
+    if not re.fullmatch(r"[a-z0-9-]+", slug):
+        sys.exit(f"Titre invalide : {titre!r} (slug attendu : [a-z0-9-])")
+    nom_fichier = f"{horodatage}_{slug}.md"
     chemin = dossier / nom_fichier
     corps = f"# {titre}\n\n- branche : {branche}\n- date : {horodatage}\n\n{contenu}\n"
     chemin.write_text(corps, encoding="utf-8")
@@ -175,7 +180,12 @@ def branche(nom: str, parent: str = "casquettes", workspace: Path | None = None)
     workspace = workspace or WORKSPACE
     if parent not in ONTOLOGIE["branches"]:
         sys.exit(f"Branche parente inconnue : {parent!r}")
+    # Strict slug ([a-z0-9-] only, no '.', no '/'): the name becomes a
+    # directory under the workspace and must not traverse out of it.
     safe = nom.lower().replace(" ", "-")
+    if not re.fullmatch(r"[a-z0-9-]+", safe):
+        sys.exit(f"Nom de sous-branche invalide : {nom!r} "
+                 f"(caractères autorisés : [a-z0-9-])")
     chemin = workspace / parent / safe
     chemin.mkdir(parents=True, exist_ok=True)
     print(f"Sous-branche créée : {chemin}")
@@ -435,12 +445,25 @@ def list_instances() -> None:
                 print(f"  - {d.name}  ({d / 'workspace'} + {d / 'db'})")
 
 
+# A cron schedule is interpolated verbatim into the crontab line below:
+# accept ONLY the classic 5-field form (minute hour day month weekday)
+# with the characters cron itself allows (* digits , - /) — anything
+# else (newline, ';', '$', spaces inside a field...) is rejected, so no
+# shell/crontab injection is possible.
+_CRON_RE = re.compile(r"[\*0-9,/\-]+( [\*0-9,/\-]+){4}")
+
+
 def install_cron(frequence: str = "0 * * * *") -> None:
     """Planifie l'ingestion automatique (commande auto) via crontab.
 
     Une tâche cron par instance : la ligne contient « --instance <nom> »
     pour une instance nommée, et logue dans le db/ de cette instance.
     """
+    if not _CRON_RE.fullmatch(frequence.strip()):
+        sys.exit("Format cron invalide : 5 champs « min heure jour mois "
+                 "semaine » attendu, caractères autorisés : * 0-9 , - / "
+                 f"(reçu : {frequence!r})")
+    frequence = frequence.strip()
     script = Path(__file__).resolve()
     opt = f" --instance {INSTANCE}" if INSTANCE else ""
     marqueur = f"launch_inference.py{opt} auto"

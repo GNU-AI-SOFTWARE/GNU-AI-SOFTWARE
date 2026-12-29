@@ -28,6 +28,9 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ID" ] && [ -n "$REPODIR" ] || {
     echo "usage: merge-proposal.sh --id N --repo-dir DIR [--db D] [--check-cmd C]" >&2; exit 1; }
+# $ID is interpolated UNQUOTED into the SQL below (where id = $ID):
+# numeric-only, so no SQL injection through --id.
+case $ID in ''|*[!0-9]*) echo "merge: bad --id '$ID' (numeric only)" >&2; exit 1 ;; esac
 
 say() { echo "# $*" >&2; }
 ST=$(psql -d "$DB" -tA -c "select status || '|' || coalesce(reviewer,'') || '|' || patch_path from fix_proposals where id = $ID" 2>/dev/null)

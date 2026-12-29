@@ -22,7 +22,10 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ID" ] && [ -n "$ACTION" ] && [ -n "$REVIEWER" ] || {
     echo "usage: review-proposal.sh --id N --approve|--reject --reviewer NAME [--db D]" >&2; exit 1; }
-_a=$(sq "$ACTION"); _r=$(sq "$REVIEWER"); _i=$(sq "$ID")
+# $ID is interpolated into the SQL below (where id = ...): numeric-only,
+# so no SQL injection through --id.
+case $ID in ''|*[!0-9]*) echo "review: bad --id '$ID' (numeric only)" >&2; exit 1 ;; esac
+_a=$(sq "$ACTION"); _r=$(sq "$REVIEWER"); _i=$ID
 R=$(psql -d "$DB" -tA -c "update fix_proposals set status = '$_a', reviewer = '$_r', reviewed_at = now() where id = $_i and status = 'proposed' returning id" 2>/dev/null)
 [ -n "$R" ] || { echo "review: proposal $ID not in 'proposed' state (already reviewed?)" >&2; exit 4; }
 echo "{\"id\": $ID, \"status\": \"$ACTION\", \"reviewer\": \"$REVIEWER\"}"

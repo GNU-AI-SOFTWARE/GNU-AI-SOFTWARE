@@ -31,22 +31,27 @@ jobs:
         with:
           repository: GNU-AI-SOFTWARE/data-base-translator
           path: data-base-translator
+          ref: 7b00cb820a0b8a08175cd13dfd3128c00e747b38
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/httpfs-translator
           path: httpfs-translator
+          ref: 1d182bffddc8632c80cd35e7b6ae65ef4d6af2b6
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/neuron-translator
           path: neuron-translator
+          ref: 7f21962fff6f8a70e6d34ffc1d6365e4213a5150
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/orchestrator-translator
           path: orchestrator-translator
+          ref: 5c205b5a16f7cd38f868d06ad2485e7aa21fa12c
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/inference-translator
           path: inference-translator
+          ref: 28319aa6215e957c45e707884bc549122a4c34f7
 
       - name: Install build dependencies
         run: |
@@ -85,22 +90,27 @@ jobs:
         with:
           repository: GNU-AI-SOFTWARE/data-base-translator
           path: data-base-translator
+          ref: 7b00cb820a0b8a08175cd13dfd3128c00e747b38
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/httpfs-translator
           path: httpfs-translator
+          ref: 1d182bffddc8632c80cd35e7b6ae65ef4d6af2b6
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/neuron-translator
           path: neuron-translator
+          ref: 7f21962fff6f8a70e6d34ffc1d6365e4213a5150
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/orchestrator-translator
           path: orchestrator-translator
+          ref: 5c205b5a16f7cd38f868d06ad2485e7aa21fa12c
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           repository: GNU-AI-SOFTWARE/inference-translator
           path: inference-translator
+          ref: 28319aa6215e957c45e707884bc549122a4c34f7
 
       - name: Install QEMU
         run: |
@@ -119,6 +129,8 @@ jobs:
           HURD_URL: https://cdimage.debian.org/cdimage/ports/latest/hurd-amd64/debian-hurd-amd64-20260314.img.tar.xz
           # pinned digest of the tarball above (recompute when bumping the image)
           HURD_IMAGE_SHA256: 57658ad3c99dd947619a932178cf883f20837c08beae7640d3873862dcff1d50
+          # pinned digest of the UNPACKED image (recompute when bumping the image)
+          HURD_IMAGE_UNPACKED_SHA256: 9377b139f81689a261a897abb4fd8386f05634555d40d961251387e293e8789c
         run: |
           mkdir -p image
           if [ ! -f "image/$HURD_IMAGE" ]; then
@@ -127,6 +139,14 @@ jobs:
             tar -C image -xJf image/hurd.img.tar.xz
             rm -f image/hurd.img.tar.xz
           fi
+
+      - name: Verify the image sha256 (ALWAYS, even after a cache restore)
+        env:
+          HURD_IMAGE: debian-hurd-amd64-20260314.img
+          HURD_IMAGE_UNPACKED_SHA256: 9377b139f81689a261a897abb4fd8386f05634555d40d961251387e293e8789c
+        run: |
+          [ -f "image/$HURD_IMAGE" ] || { echo "image missing after cache restore" >&2; exit 1; }
+          echo "$HURD_IMAGE_UNPACKED_SHA256  image/$HURD_IMAGE" | sha256sum -c - || { echo "restored image sha256 mismatch - refusing to use it" >&2; exit 1; }
 
       - name: Fetch the VM driver (pinned commit)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
@@ -176,7 +196,7 @@ jobs:
             tar --exclude=.git -czf $d.tar.gz $d
           done
           sha256sum *.tar.gz > tarballs.sha256
-          nohup python3 -m http.server 8000 >/dev/null 2>&1 &
+          nohup python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
           sleep 1
 
       - name: Run on real GNU/Hurd (QEMU)

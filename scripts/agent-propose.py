@@ -19,6 +19,7 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 
 
 def q(s):
@@ -50,8 +51,15 @@ def main():
     ap.add_argument('--repo', required=True, help='target repository')
     ap.add_argument('--min-incidents', type=int, default=2)
     ap.add_argument('--since', type=int, default=0, help='epoch; 0 = all incidents')
-    ap.add_argument('--proposals-dir', default='/tmp/gnuai-proposals')
+    ap.add_argument('--proposals-dir', default=None,
+                    help='default: a fresh mktemp dir (0700) under $HOME')
     args = ap.parse_args()
+    if args.proposals_dir is None:
+        # never a fixed world-readable /tmp path: a private mktemp dir
+        # (mode 0700) under the user's HOME
+        args.proposals_dir = tempfile.mkdtemp(
+            prefix='.gnuai-proposals-', dir=os.path.expanduser('~'))
+        print('# proposals dir: %s' % args.proposals_dir, file=sys.stderr)
 
     where = 'detected_at > to_timestamp(%d)' % args.since if args.since else 'true'
     # group by incident FAMILY (kind before ':') so 'crash:a', 'crash:b'
@@ -73,7 +81,7 @@ def main():
         dup = psql(args.db, "select count(*) from fix_proposals where"
                             " incident_kind = '%s' and repo = '%s'"
                             " and status in ('proposed','approved')"
-                    % (kind, args.repo))
+                    % (q(kind), q(args.repo)))
         if dup.returncode == 0 and dup.stdout.strip() not in ('', '0'):
             print('# skip %s: proposal already open' % kind, file=sys.stderr)
             continue
@@ -81,7 +89,7 @@ def main():
         r = psql(args.db, "insert into fix_proposals (incident_kind,"
                           " incident_count, repo, description, patch_path)"
                           " values ('%s', %d, '%s', '%s', '') returning id"
-                 % (kind, cnt, args.repo, desc.replace("'", "''")))
+                 % (q(kind), cnt, q(args.repo), q(desc)))
         if r.returncode != 0:
             print('# insert failed for %s: %s' % (kind, r.stderr.strip()),
                   file=sys.stderr)
@@ -94,7 +102,7 @@ def main():
             f.write('# proposal %s: %s\n# TODO(world-agent): real patch here\n'
                     % (pid, desc))
         psql(args.db, "update fix_proposals set patch_path = '%s' where id = %s"
-             % (patch, pid))
+             % (q(patch), pid))
         opened += 1
         print('# proposal %s opened: %s (%d incidents) -> %s'
               % (pid, kind, cnt, patch), file=sys.stderr)

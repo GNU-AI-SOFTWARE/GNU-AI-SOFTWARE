@@ -14,7 +14,12 @@ OUT=/root/benchmarks
 mkdir -p "$OUT"
 TS=$(date -u +%Y%m%dT%H%M%SZ)
 
-cat > /root/loadtest-$$.py <<'PYEOF'
+# private mktemp scratch file (not a predictable /root/loadtest-$$.py
+# path that another guest process could pre-create or read)
+PY=$(mktemp /root/.loadtest.XXXXXX.py)
+trap 'rm -f "$PY"' EXIT
+
+cat > "$PY" <<'PYEOF'
 import os, time, json
 
 def send(c):
@@ -66,9 +71,9 @@ res["conversations_total_seconds"] = round(time.time() - t0, 1)
 print(json.dumps(res, indent=2))
 PYEOF
 
-timeout 580 python3 /root/loadtest-$$.py > "$OUT/loadtest-$TS.json" 2>&1
+timeout 580 python3 "$PY" > "$OUT/loadtest-$TS.json" 2>&1
 rc=$?
-rm -f /root/loadtest-$$.py
+rm -f "$PY"
 
 python3 - "$OUT/loadtest-$TS.json" "$OUT/loadtest-$TS.md" <<'PYEOF'
 import json, sys

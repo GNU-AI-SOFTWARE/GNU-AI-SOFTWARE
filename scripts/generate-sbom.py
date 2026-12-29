@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import hashlib
+import uuid
 from datetime import datetime, timezone
 
 def spdx_of(path):
@@ -65,15 +66,10 @@ def main():
     if os.path.exists(vfile):
         version = open(vfile).read().strip()
 
-    # Try git commit
-    serial = None
-    try:
-        import subprocess
-        commit = subprocess.check_output(
-            ["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
-        serial = f"urn:uuid:{commit}"
-    except Exception:
-        serial = f"urn:uuid:{datetime.now(timezone.utc).isoformat()}"
+    # CycloneDX serialNumber must be a URN with a UUID: a fresh random
+    # uuid4 per SBOM (a git commit is not a UUID; a timestamp is not
+    # unique enough and leaks build time).
+    serial = f"urn:uuid:{uuid.uuid4()}"
 
     components = scan_repo(repo)
 

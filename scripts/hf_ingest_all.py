@@ -6,7 +6,7 @@ tous splits) en JSONL streamé (~/db/hf/training.jsonl) avec surveillance RAM.
 - Reprise : saute les checksums déjà présents (fichier .seen, ~64 octets/sha).
 - Moniteur : logue RAM toutes les 5 s dans ~/db/hf/ram.log, alerte si < 500 Mo.
 """
-import hashlib, json, os, sys, threading, time, urllib.request
+import hashlib, json, threading, time, urllib.request
 from pathlib import Path
 import pyarrow.parquet as pq
 

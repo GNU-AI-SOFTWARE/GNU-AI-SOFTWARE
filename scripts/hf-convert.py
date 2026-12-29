@@ -3,7 +3,7 @@
 """Convert HF dataset files (json/jsonl/parquet) → NDJSON for training_data.
 Each output line: {"source_url": "hf://...", "content": "{...json with input/output...}"}
 """
-import json, sys, os, hashlib
+import json, sys
 
 def convert(src, out, tag, kind, maxr):
     n = 0

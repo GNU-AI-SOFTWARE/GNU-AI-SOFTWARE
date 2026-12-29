@@ -133,15 +133,18 @@ if [ -n "$PGVER" ]; then
     # On Hurd, the postgres user has /sbin/nologin → need su -s /bin/sh
     # and cd /tmp because getcwd() fails from /root.  The SQL contains
     # the password: keep it in the private mktemp dir, mode 0600.
+    # A single quote in DB_PASS would break out of the SQL string
+    # literal: escape it the SQL way, by doubling it.
+    DB_PASS_SQL=$(printf '%s' "$DB_PASS" | sed "s/'/''/g")
     PGSQL="$WORK/gnuai-pg-setup.sql"
     cat > "$PGSQL" <<SQLEOF
 CREATE DATABASE $DB_NAME;
 DO \$do\$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN
-        CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASS' SUPERUSER;
+        CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASS_SQL' SUPERUSER;
     ELSE
-        ALTER ROLE $DB_USER WITH PASSWORD '$DB_PASS' SUPERUSER;
+        ALTER ROLE $DB_USER WITH PASSWORD '$DB_PASS_SQL' SUPERUSER;
     END IF;
 END
 \$do\$;

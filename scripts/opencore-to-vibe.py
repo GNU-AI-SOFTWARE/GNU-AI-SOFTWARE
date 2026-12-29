@@ -14,7 +14,14 @@ SOURCES = [
 DEST = "/home/claire/agents"
 
 def toml_escape(s):
+    """Escape a value placed inside a '''...''' literal string."""
     return s.replace("\\", "\\\\").replace("'''", "'''\\")
+
+def toml_dq_escape(s):
+    """Escape a value placed inside a "..." basic string: backslash and
+    double-quote must be escaped or the TOML (and the agent config)
+    breaks / can be injected."""
+    return s.replace("\\", "\\\\").replace('"', '\\"')
 
 def convert(path, root):
     rel = os.path.relpath(path, root)
@@ -31,8 +38,8 @@ def convert(path, root):
     # Strip HTML comments (SPDX headers)
     body = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL).strip()
     desc = f"agent GNU-AI importé de {rel} (.opencore)"
-    toml = f'''description = "{desc}"
-display_name = "{title}"
+    toml = f'''description = "{toml_dq_escape(desc)}"
+display_name = "{toml_dq_escape(title)}"
 agent_type = "subagent"
 instructions = \'\'\'{toml_escape(body)}\'\'\'
 '''

@@ -15,7 +15,7 @@ Ingest into PostgreSQL training_data (host or VM):
   python3 load-agents.py > agents.ndjson
   python3 ingest-hf.py agents.ndjson | psql -h 127.0.0.1 -U gnuai -d gnuai
 """
-import json, os, sys, hashlib, glob
+import json, os, sys, glob
 
 ROOTS = [
     "/home/claire/GNU-AI/.opencode/agents",

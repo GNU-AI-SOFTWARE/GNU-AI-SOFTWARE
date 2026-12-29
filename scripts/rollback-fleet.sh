@@ -40,6 +40,11 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$REPO" ] && [ -n "$NODES" ] || {
     echo "usage: rollback-fleet.sh --repo R [--version V] --nodes \"n1 ...\" --since EPOCH [--once|--watch] [--db D]" >&2; exit 1; }
+# SINCE is interpolated UNQUOTED into SQL (to_timestamp($SINCE)) and the
+# other numbers into shell arithmetic: numeric-only, no injection.
+case $SINCE in ''|*[!0-9]*) echo "rollback-fleet: bad --since '$SINCE' (epoch, numeric only)" >&2; exit 1 ;; esac
+case $MAX_S in ''|*[!0-9]*) echo "rollback-fleet: bad --max-seconds '$MAX_S' (numeric only)" >&2; exit 1 ;; esac
+case $INTERVAL in ''|*[!0-9]*) echo "rollback-fleet: bad --interval '$INTERVAL' (numeric only)" >&2; exit 1 ;; esac
 
 
 sq() {  # SQL-quote a string literal

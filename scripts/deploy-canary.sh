@@ -88,6 +88,16 @@ ART=$(ls "$DIR/$REPO-v$RELVER.tar.gz" 2>/dev/null | head -1)
 [ -n "$ART" ] || { say "artifact missing"; record 'canary-failed:no-artifact'; exit 4; }
 say "release $REPO v$RELVER verified (sha256 ok)"
 
+# RELVER and REPO are interpolated into the staging path below (which is
+# rm -rf'ed): reject anything outside [A-Za-z0-9._-] and any ".." so a
+# hostile version string cannot traverse out of <node>/.canary/.
+case $RELVER in
+    ''|*..*|*[!A-Za-z0-9._-]*) say "deploy-canary: bad version '$RELVER'"; record 'canary-failed:bad-version'; exit 1 ;;
+esac
+case $REPO in
+    ''|*..*|*[!A-Za-z0-9._-]*) say "deploy-canary: bad repo '$REPO'"; record 'canary-failed:bad-repo'; exit 1 ;;
+esac
+
 # anti-TOCTOU: the ingest verified the hash earlier; re-hash the exact
 # file we are about to unpack and refuse if it changed since
 EXPECT=$(printf '%s' "$ING" | sed -n 's/.*"sha256": "\([0-9a-f]*\)".*/\1/p')
