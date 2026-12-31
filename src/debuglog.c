@@ -20,6 +20,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <pthread.h>
+#include <fcntl.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,12 +74,24 @@ debuglog_init (const char *path, debuglog_level_t min_level,
   if (path != NULL)
     {
       snprintf (log_state.path, sizeof log_state.path, "%s", path);
-      log_state.file = fopen (path, "a");
-      if (log_state.file == NULL)
-        {
-          pthread_mutex_unlock (&log_state.mutex);
-          return -1;
-        }
+      /* 0600: logs may carry tokens/keys as key=value fields — they
+         must not be world-readable.  fopen() would use 0666 & umask. */
+      {
+        int fd = open (path, O_WRONLY | O_CREAT | O_APPEND, 0600);
+        if (fd < 0)
+          {
+            pthread_mutex_unlock (&log_state.mutex);
+            return -1;
+          }
+        fchmod (fd, 0600);
+        log_state.file = fdopen (fd, "a");
+        if (log_state.file == NULL)
+          {
+            close (fd);
+            pthread_mutex_unlock (&log_state.mutex);
+            return -1;
+          }
+      }
       setvbuf (log_state.file, NULL, _IOLBF, 0);  /* line buffered */
     }
 
@@ -172,6 +185,34 @@ rotate_if_needed (void)
     log_state.file = old;
 }
 
+/* True when a log field name looks sensitive and its value must be
+   redacted (tokens, keys, secrets, passwords, credentials...). */
+static bool
+field_is_sensitive (const char *key)
+{
+  static const char * const needles[] = {
+    "token", "key", "secret", "password", "passwd", "credential",
+    "auth", "cookie", "session", "api", NULL
+  };
+  if (key == NULL)
+    return false;
+  for (int i = 0; needles[i] != NULL; i++)
+    {
+      const char *p = key;
+      const char *n = needles[i];
+      while (*p && *n)
+        {
+          if (tolower ((unsigned char) *p) != tolower ((unsigned char) *n))
+            break;
+          p++;
+          n++;
+        }
+      if (*n == '\0')
+        return true;
+    }
+  return false;
+}
+
 void
 debuglog (debuglog_level_t level, const char *component,
           const char *message, ...)
@@ -203,7 +244,8 @@ debuglog (debuglog_level_t level, const char *component,
   int off = snprintf (line, sizeof line, "%s [%-5s] [%-16s] %s",
                        ts, level_names[level], component, message);
 
-  /* Append key=value fields from varargs */
+  /* Append key=value fields from varargs, redacting fields whose name
+     looks sensitive (token/key/secret/password/credential/...) */
   va_list ap;
   va_start (ap, message);
   const char *key;
@@ -212,6 +254,8 @@ debuglog (debuglog_level_t level, const char *component,
       const char *val = va_arg (ap, const char *);
       if (val == NULL)
         val = "(null)";
+      if (field_is_sensitive (key))
+        val = "***REDACTED***";
       off += snprintf (line + off, sizeof line - off, " %s=%s", key, val);
     }
   va_end (ap);
@@ -251,6 +295,8 @@ debuglog (debuglog_level_t level, const char *component,
       while ((key = va_arg (ap, const char *)) != NULL)
         {
           const char *val = va_arg (ap, const char *);
+          if (field_is_sensitive (key))
+            val = "***REDACTED***";
           fprintf (stderr, " %s=%s", key, val ? val : "(null)");
         }
       va_end (ap);
