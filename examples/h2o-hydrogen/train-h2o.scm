@@ -63,8 +63,27 @@
 (define ndjson-out    (string-append work "/h2o.ndjson"))
 (define tsv-out       (string-append work "/h2o.tsv"))
 (define model-out     (string-append work "/model-h2o.nn"))
-(define db-conninfo   (or (getenv "DB_CONNINFO")
-                           "dbname=gnuai host=127.0.0.1 user=gnuai password=gnuai"))
+;; The database connection comes ONLY from the DB_CONNINFO environment
+;; variable — there is NO default credential.  A password=... keyword
+;; inside DB_CONNINFO (or the DB_PASSWORD env var) is moved to the
+;; PGPASSWORD environment variable of psql, so no credential ever
+;; appears in psql's argv (/proc/<pid>/cmdline is world-readable).
+(define db-conninfo-raw (getenv "DB_CONNINFO"))
+(define db-password #f)
+(define db-conninfo #f)
+(if db-conninfo-raw
+    (let ((toks (string-split db-conninfo-raw #\space)))
+      (let ((pw (filter (lambda (t) (string-prefix? "password=" t)) toks)))
+        (set! db-password
+              (or (getenv "DB_PASSWORD")
+                  (and (pair? pw) (substring (car pw) (string-length "password="))))))
+      (set! db-conninfo
+            (string-join (filter (lambda (t) (not (string-prefix? "password=" t)))
+                                 toks)
+                         " "))))
+;; sh-quote — single-quote a string for a shell command line.
+(define (sh-quote s)
+  (string-append "'" (string-replace-substring s "'" "'\\''") "'"))
 ;; first-existing-file — first candidate path that exists, or #f.
 (define (first-existing-file cands)
   (let loop ((cs cands))
@@ -169,12 +188,18 @@
 ;; sha256-hex — SHA-256 of a string, via the sha256sum tool.
 ;; ---------------------------------------------------------------------
 (define (sha256-hex str)
-  (let ((tmp (string-append work "/sha.tmp")))
+  ;; mktemp (not a fixed "sha.tmp"): the name is unpredictable and the
+  ;; file is created 0600, so no other local user can pre-create or
+  ;; read it (predictable /tmp names are a symlink/race hazard).
+  (let* ((mp (open-input-pipe (string-append "mktemp " (sh-quote work) "/sha.XXXXXX")))
+         (tmp (string-trim-right (read-line mp))))
+    (close-input-port mp)
     (call-with-output-file tmp
       (lambda (o) (display str o)))
-    (let ((p (open-input-pipe (string-append "sha256sum " tmp))))
+    (let ((p (open-input-pipe (string-append "sha256sum " (sh-quote tmp)))))
       (let ((out (read-line p)))
         (close-input-port p)
+        (delete-file tmp)
         (substring out 0 64)))))
 
 ;; ---------------------------------------------------------------------
@@ -267,6 +292,14 @@
                     (loop (+ n 1)))))))))))
 
 (define (ingest-and-train epochs)
+  (unless db-conninfo
+    (format #t "[db] ERROR: DB_CONNINFO is not set — no default credential is used.~%")
+    (format #t "[db] export DB_CONNINFO='dbname=gnuai host=127.0.0.1 user=gnuai'~%")
+    (format #t "[db] and the password via DB_PASSWORD or a password= keyword~%")
+    (format #t "[db] (it is passed to psql through PGPASSWORD, never argv)~%")
+    (exit 1))
+  (if db-password
+      (setenv "PGPASSWORD" db-password))
   (format #t "[db] ingesting ~a into training_data via COPY...~%" tsv-out)
   (let ((rc (system* "psql" db-conninfo "-c"
                       (string-append "COPY training_data (source_url, content, checksum) FROM '"

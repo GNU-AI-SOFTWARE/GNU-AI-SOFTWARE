@@ -30,7 +30,15 @@ CACHE = Path.home() / "db" / "hf"
 
 def download(url, dest):
     if dest.exists() and dest.stat().st_size > 0:
-        return dest
+        # Validate the cache before reusing it: a truncated/corrupt file
+        # (old crash, manual tampering) must not be fed to the parquet
+        # reader — re-download instead.
+        try:
+            pq.ParquetFile(dest)
+            return dest
+        except Exception:
+            print(f"   cache invalide, re-téléchargement : {dest}", flush=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".part")
     req = urllib.request.Request(url, headers={"User-Agent": "hf-ingest/1.0"})

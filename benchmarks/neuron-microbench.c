@@ -10,6 +10,8 @@
  *       src/neuron.c src/commands.c -lm
  * Run: /tmp/neuron-microbench
  */
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,17 +62,25 @@ int main(void)
     for (int i = 0; i < N; i++) network_forward(&s);
     printf("sparse 10^12 forward: %.2f ms/pass\n", (now_ms() - t0) / N);
 
+    /* mkstemp reserves an UNPREDICTABLE name and creates the file 0600;
+     * keep it in place (do NOT remove + let network_save recreate it —
+     * that reopens the unlink/symlink race) and re-check with O_NOFOLLOW
+     * that we are still writing a regular file we own. */
     char path[] = "/tmp/neuron-microbench-XXXXXX";
     int fd = mkstemp(path);
+    if (fd < 0) { perror("mkstemp"); return 2; }
+    fchmod(fd, 0600);
     close(fd);
-    remove(path);
+    int check = open(path, O_RDONLY | O_NOFOLLOW);
+    if (check < 0) { perror("open O_NOFOLLOW"); remove(path); return 2; }
+    close(check);
     if (network_save(&s, path)) {
         FILE *f = fopen(path, "rb");
         fseek(f, 0, SEEK_END);
         printf("sparse .nn v3 size: %ld bytes\n", ftell(f));
         fclose(f);
-        remove(path);
     }
+    remove(path);
     network_free(&s);
     return 0;
 }

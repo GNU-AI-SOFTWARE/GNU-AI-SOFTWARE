@@ -13,9 +13,29 @@ SOURCES = [
 ]
 DEST = "/home/claire/agents"
 
-def toml_escape(s):
-    """Escape a value placed inside a '''...''' literal string."""
-    return s.replace("\\", "\\\\").replace("'''", "'''\\")
+def toml_ml_escape(s):
+    """Escape a value placed inside a \"\"\"...\"\"\" BASIC multi-line
+    string.  A '''...''' LITERAL string cannot represent ''' at all
+    (literal strings have no escape sequences), so the body uses a basic
+    string where backslash, double-quote and control characters are
+    properly escaped."""
+    out = []
+    for ch in s:
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == '"':
+            out.append('\\"')
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch == "\r":
+            out.append("\\r")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ord(ch) < 0x20 or ch == "\x7f":
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(ch)
+    return "".join(out)
 
 def toml_dq_escape(s):
     """Escape a value placed inside a "..." basic string: backslash and
@@ -41,7 +61,7 @@ def convert(path, root):
     toml = f'''description = "{toml_dq_escape(desc)}"
 display_name = "{toml_dq_escape(title)}"
 agent_type = "subagent"
-instructions = \'\'\'{toml_escape(body)}\'\'\'
+instructions = \"\"\"{toml_ml_escape(body)}\"\"\"
 '''
     return flat + ".toml", toml
 

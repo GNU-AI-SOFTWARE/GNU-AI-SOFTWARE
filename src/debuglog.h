@@ -38,7 +38,10 @@ typedef enum
   } debuglog_level_t;
 
 /* Initialize the logger.
- *   path      — log file path (NULL = stderr only)
+ *   path      — log file path (NULL = stderr only).  NOTE: the path is
+ *               stored in a fixed 512-byte buffer; a path longer than
+ *               511 characters is silently TRUNCATED (snprintf), and
+ *               logging/rotation then use the truncated name.
  *   min_level — minimum level to log
  *   max_size  — max file size in bytes before rotation (0 = no rotation)
  *   max_files — number of rotated files to keep (0 = no limit)

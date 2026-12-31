@@ -5,7 +5,8 @@
 # stored in a 0600 file (GNUAI_DB_PASS_FILE, default /root/.gnuai-db-pass)
 # or taken from the GNUAI_DB_PASS env var — never a hardcoded one and
 # never on a command line.  pg_hba.conf keeps scram-sha-256 on TCP
-# and uses trust ONLY on the local maintenance socket.
+# and uses peer (not trust) on the local maintenance socket.  The
+# gnuai application role is a plain LOGIN role — NOT superuser.
 set -u
 export PATH=/usr/lib/postgresql/19/bin:$PATH
 
@@ -42,8 +43,9 @@ hba = "/var/lib/postgresql/19/main/pg_hba.conf"
 with open(conf, "w") as f:
     f.write("listen_addresses = '127.0.0.1'\nport = 5432\n")
 with open(hba, "w") as f:
-    # trust ONLY on the local maintenance socket; scram-sha-256 on TCP
-    f.write("local all all trust\n")
+    # peer on the local maintenance socket (the OS user must match the
+    # DB role — no password, no trust); scram-sha-256 on TCP
+    f.write("local all all peer\n")
     f.write("host all all 127.0.0.1/32 scram-sha-256\n")
     f.write("host all all ::1/128 scram-sha-256\n")
 PYEOF
@@ -66,9 +68,9 @@ PGPASSWORD=$DB_PASS psql -h 127.0.0.1 -U postgres 2>&1 <<SQL | grep -v NOTICE ||
 DO \$do\$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gnuai') THEN
-        CREATE ROLE gnuai LOGIN PASSWORD '$PW_SQL' SUPERUSER;
+        CREATE ROLE gnuai LOGIN PASSWORD '$PW_SQL';
     ELSE
-        ALTER ROLE gnuai WITH PASSWORD '$PW_SQL' SUPERUSER;
+        ALTER ROLE gnuai WITH PASSWORD '$PW_SQL';
     END IF;
 END
 \$do\$;

@@ -11,8 +11,6 @@
 #   - Queue buildup
 #   - Incident rate spike
 
-alerting_rules.yml:
-
 groups:
   - name: gnuai-node-health
     interval: 10s

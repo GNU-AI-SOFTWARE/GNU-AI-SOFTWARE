@@ -38,21 +38,32 @@ else
     rm -f "$ART.sig"
 fi
 # manifest index.json: name, version, sha256, has_sig
-python3 - "$OUT" "$NAME" "$V" "$ART" <<'PYEOF'
+# The read-modify-write of index.json is serialized with an exclusive
+# flock (concurrent publishers would otherwise lose each other's
+# updates), and the new manifest is written to a temp file then renamed
+# over index.json so readers never see a half-written manifest.
+(
+    flock -n 9 || { echo "publish: another publisher holds $OUT/.index.json.lock" >&2; exit 3; }
+    python3 - "$OUT" "$NAME" "$V" "$ART" <<'PYEOF'
 import hashlib, json, os, sys
 out, name, ver, art = sys.argv[1:5]
 h = hashlib.sha256(open(os.path.join(out, art), 'rb').read()).hexdigest()
 idx_path = os.path.join(out, 'index.json')
 idx = {'releases': []}
 if os.path.exists(idx_path):
-    idx = json.load(open(idx_path))
+    with open(idx_path) as f:
+        idx = json.load(f)
 entry = {'name': name, 'version': ver, 'artifact': art,
          'sha256': h, 'signed': os.path.exists(os.path.join(out, art + '.sig'))}
 idx['releases'] = [r for r in idx['releases']
                    if not (r['name'] == name and r['version'] == ver)]
 idx['releases'].append(entry)
 idx['releases'].sort(key=lambda r: (r['name'], r['version']))
-json.dump(idx, open(idx_path, 'w'), indent=2)
+tmp_path = idx_path + '.tmp'
+with open(tmp_path, 'w') as f:
+    json.dump(idx, f, indent=2)
+os.replace(tmp_path, idx_path)   # atomic on POSIX
 print('publish: index.json updated (%d releases)' % len(idx['releases']))
 PYEOF
+) 9>"$OUT/.index.json.lock"
 echo "publish: $OUT/$ART (+ .sha256$( [ -f "$ART.sig" ] && echo ' + .sig' ))"

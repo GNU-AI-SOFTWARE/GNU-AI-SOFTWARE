@@ -30,6 +30,9 @@
 static struct
   {
     FILE *file;
+    /* Paths longer than 511 characters are SILENTLY TRUNCATED by the
+     * snprintf in debuglog_init (documented in debuglog.h); rotation
+     * then uses the truncated name.  Keep log paths short. */
     char path[512];
     debuglog_level_t min_level;
     size_t max_size;
@@ -124,7 +127,10 @@ rotate_if_needed (void)
   if ((size_t) st.st_size < log_state.max_size)
     return;
 
-  fclose (log_state.file);
+  /* Keep the old FILE handle until the new one is open: if the reopen
+   * below fails (permissions, full disk...), we fall back to the old
+   * handle instead of leaving a NULL that the caller would dereference. */
+  FILE *old = log_state.file;
   log_state.file = NULL;
 
   /* Shift old files: .N -> .N+1 */
@@ -132,24 +138,38 @@ rotate_if_needed (void)
     {
       for (int i = log_state.max_files - 1; i >= 1; i--)
         {
-          char old[600], new[600];
-          snprintf (old, sizeof old, "%s.%d", log_state.path, i);
-          snprintf (new, sizeof new, "%s.%d", log_state.path, i + 1);
-          rename (old, new);
+          char oldp[600], newp[600];
+          snprintf (oldp, sizeof oldp, "%s.%d", log_state.path, i);
+          snprintf (newp, sizeof newp, "%s.%d", log_state.path, i + 1);
+          rename (oldp, newp);
         }
       char first[600];
       snprintf (first, sizeof first, "%s.1", log_state.path);
       rename (log_state.path, first);
+      /* No writes happen between the rename and the fclose below (the
+       * caller holds the mutex), so the still-open old handle is safe. */
     }
   else
     {
-      /* No limit: just truncate */
+      /* No limit: just truncate (close first so the old write offset
+       * does not punch a NUL hole into the truncated file). */
+      fclose (old);
+      old = NULL;
       truncate (log_state.path, 0);
     }
 
-  log_state.file = fopen (log_state.path, "a");
-  if (log_state.file != NULL)
-    setvbuf (log_state.file, NULL, _IOLBF, 0);
+  FILE *nf = fopen (log_state.path, "a");
+  if (nf != NULL)
+    {
+      if (old != NULL)
+        fclose (old);
+      log_state.file = nf;
+      setvbuf (log_state.file, NULL, _IOLBF, 0);
+    }
+  else if (old != NULL)
+    /* Reopen failed: keep the OLD FILE handle (degraded mode) rather
+     * than a NULL pointer. */
+    log_state.file = old;
 }
 
 void
@@ -160,10 +180,16 @@ debuglog (debuglog_level_t level, const char *component,
    * it below, an out-of-range value would read out of bounds. */
   if (level < DEBUGLOG_DEBUG || level > DEBUGLOG_FATAL)
     level = DEBUGLOG_ERROR;
-  if (level < log_state.min_level)
-    return;
 
   pthread_mutex_lock (&log_state.mutex);
+
+  /* Read min_level UNDER the mutex: debuglog_set_level() writes it
+   * under the same mutex, so this check is race-free. */
+  if (level < log_state.min_level)
+    {
+      pthread_mutex_unlock (&log_state.mutex);
+      return;
+    }
 
   /* Timestamp: ISO 8601 UTC */
   char ts[32];
@@ -201,12 +227,17 @@ debuglog (debuglog_level_t level, const char *component,
       line[sizeof line - 1] = '\0';
     }
 
-  /* Write to file */
+  /* Write to file.  Recheck the handle AFTER rotation: if the reopen
+   * inside rotate_if_needed() failed and there was no old handle to
+   * fall back to, log_state.file is NULL and must not be dereferenced. */
   if (log_state.file != NULL)
     {
       rotate_if_needed ();
-      fputs (line, log_state.file);
-      fflush (log_state.file);
+      if (log_state.file != NULL)
+        {
+          fputs (line, log_state.file);
+          fflush (log_state.file);
+        }
     }
 
   /* Write to stderr with colors */

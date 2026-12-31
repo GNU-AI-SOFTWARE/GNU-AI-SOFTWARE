@@ -45,11 +45,14 @@ interférer.
 """
 
 import fcntl
+import ipaddress
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -292,12 +295,47 @@ class _ExtracteurTexte(HTMLParser):
         return re.sub(r"\s+", " ", " ".join(self._morceaux)).strip()
 
 
+# SSRF: the URL may be fetched by `auto` from ~/db/urls.txt, so the
+# resolved host must never be a loopback, link-local (cloud metadata
+# 169.254.169.254) or unspecified address.
+_BLOCKED_NETS = tuple(ipaddress.ip_network(n) for n in (
+    "127.0.0.0/8",      # loopback IPv4
+    "169.254.0.0/16",   # link-local IPv4 (incl. 169.254.169.254 metadata)
+    "0.0.0.0/8",        # "this host" / unspecified IPv4
+    "::1/128",          # loopback IPv6
+    "::/128",           # unspecified IPv6
+))
+
+
+def _reject_ssrf_targets(url: str) -> None:
+    """Refuse URLs whose host resolves to a blocked address (SSRF to
+    localhost / link-local metadata).  EVERY resolved address is
+    checked, so a name mixing a public and a private address is refused
+    too (and DNS rebinding to a blocked address is caught at fetch time)."""
+    host = urllib.parse.urlparse(url).hostname or ""
+    if not host:
+        raise ValueError(f"URL sans hôte : {url!r}")
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror as e:
+        raise ValueError(f"hôte illisible : {host!r} ({e})")
+    for info in infos:
+        addr = ipaddress.ip_address(info[4][0])
+        for net in _BLOCKED_NETS:
+            if addr in net:
+                raise ValueError(
+                    f"adresse bloquée (boucle/lien-local/métadonnées) : "
+                    f"{addr} pour {host!r}"
+                )
+
+
 def fetch_url(url: str, max_caracteres: int = 20000) -> str:
     """Télécharge une URL http(s) et retourne son contenu textuel (HTML débruité)."""
     if not re.match(r"^https?://", url, re.IGNORECASE):
         raise ValueError(
             f"schéma refusé (http/https uniquement) : {url!r}"
         )
+    _reject_ssrf_targets(url)
     requete = urllib.request.Request(
         url, headers={"User-Agent": "launch_inference/1.0 (+workspace local)"}
     )
