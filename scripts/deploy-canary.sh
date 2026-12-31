@@ -75,7 +75,12 @@ record() {  # record <status>
 }
 
 # 1. verified ingestion first (checksum + signature)
-ING=$(python3 "$INGEST" --dir "$DIR" --repo "$REPO" ${VERSION:+--version "$VERSION"} --db "$DB" 2>"$INGEST_LOG")
+# unsigned LOCAL TEST FIXTURES only: explicit env opt-in, forwarded
+# as the auditable --allow-unsigned flag (ingest-release.py itself has
+# no env bypass anymore)
+ALLOW=""
+[ "${INGEST_ALLOW_UNSIGNED:-0}" = "1" ] && ALLOW="--allow-unsigned"
+ING=$(python3 "$INGEST" $ALLOW --dir "$DIR" --repo "$REPO" ${VERSION:+--version "$VERSION"} --db "$DB" 2>"$INGEST_LOG")
 IRC=$?
 RELVER=$(echo "$ING" | sed -n 's/.*"version": "\([^"]*\)".*/\1/p')
 [ -n "$RELVER" ] || RELVER=${VERSION:-unknown}
